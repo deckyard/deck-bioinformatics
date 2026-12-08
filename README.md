@@ -12,6 +12,8 @@ alignment. Sequences are plain strings. Nothing under `src/` touches the
 network, a subprocess or the filesystem, so the deck needs no capability and
 runs on `jennifer-tiny`.
 
+This deck is part of [Deckyard](https://github.com/deckyard), community decks for [Jennifer](https://jennifer-lang.dev/).
+
 **[Documentation](https://deckyard.github.io/deck-bioinformatics/)**
 
 ## Install
