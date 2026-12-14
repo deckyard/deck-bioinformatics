@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.27.0
+# pragma-jennifer-version: >=0.30.0
 
 # bioinformatics - formats: FASTA and FASTQ, over strings.
 # Spliced into bioinformatics.j via include - not a standalone module.
@@ -175,7 +175,7 @@ func splitHeader(header as string, marker as string) {
  *         past `MAX_RECORDS`
  * @example bioseq.parseFasta(">seq1 first\nATGC\n")[0].id == "seq1"
  */
-export func parseFasta(text as string) {
+export func parseFasta(text as string) as list of Record {
     return parseFastaUpTo($text, MAX_RECORDS);
 }
 
@@ -247,7 +247,7 @@ func parseFastaUpTo(text as string, limit as int) {
  *         a field that cannot be written (see `writeFastaWrapped`)
  * @example bioseq.writeFasta([$r]) == ">seq1 first\nATGC\n"
  */
-export func writeFasta(records as list of Record) {
+export func writeFasta(records as list of Record) as string {
     return writeFastaWrapped($records, FASTA_WIDTH);
 }
 
@@ -265,7 +265,7 @@ export func writeFasta(records as list of Record) {
  * @throws {Error} kind "bioinformatics" when the list is empty, the width is not
  *         positive, a record has no id, or a field holds a character listed above
  */
-export func writeFastaWrapped(records as list of Record, width as int) {
+export func writeFastaWrapped(records as list of Record, width as int) as string {
     if (len($records) == 0) {
         raiseError("no records to write");
     }
@@ -332,7 +332,7 @@ func requireWritableHeader(id as string, description as string, what as string, 
  * @throws {Error} kind "bioinformatics" when the width is not positive
  * @example bioseq.wrap("ATGCATGC", 4) == "ATGC\nATGC"
  */
-export func wrap(s as string, width as int) {
+export func wrap(s as string, width as int) as string {
     if ($width <= 0) {
         raiseError("wrap width must be positive, got " + convert.toString($width));
     }
@@ -370,7 +370,7 @@ export func wrap(s as string, width as int) {
  * @return {string} the residues, in their original case
  * @example bioseq.toPlain(">x\n1 atg acg\n") == "atgacg"
  */
-export func toPlain(text as string) {
+export func toPlain(text as string) as string {
     def out as list of string;
     for (def line in splitLines($text)) {
         if (strings.startsWith(strings.trim($line), ">")) {
@@ -421,7 +421,7 @@ export func toPlain(text as string) {
  *         `MAX_RECORDS`
  * @example bioseq.parseFastq("@r1\nATGC\n+\nIIII\n")[0].quality == "IIII"
  */
-export func parseFastq(text as string) {
+export func parseFastq(text as string) as list of Read {
     return parseFastqUpTo($text, MAX_RECORDS);
 }
 
@@ -565,7 +565,7 @@ func summarise(line as string) {
  *         read's quality length disagrees with its sequence length, or a field holds
  *         a character listed above
  */
-export func writeFastq(reads as list of Read) {
+export func writeFastq(reads as list of Read) as string {
     if (len($reads) == 0) {
         raiseError("no reads to write");
     }
@@ -604,7 +604,7 @@ export func writeFastq(reads as list of Read) {
  * @param reads {list of Read} the reads to convert
  * @return {list of Record} the same sequences, without their qualities
  */
-export func fastqToFasta(reads as list of Read) {
+export func fastqToFasta(reads as list of Read) as list of Record {
     def out as list of Record;
     for (def r in $reads) {
         $out[] = Record{id: $r.id, description: $r.description, sequence: $r.sequence};
@@ -623,7 +623,7 @@ export func fastqToFasta(reads as list of Read) {
  *         a quality byte is outside 33..126, or a score decodes negative
  * @example bioseq.qualityScores($r)[0] == 40   # 'I' under Phred+33
  */
-export func qualityScores(r as Read) {
+export func qualityScores(r as Read) as list of int {
     return qualityScoresWith($r, PHRED33);
 }
 
@@ -641,7 +641,7 @@ export func qualityScores(r as Read) {
  *         a quality byte is outside 33..126, or a quality character decodes to a
  *         negative score (wrong offset)
  */
-export func qualityScoresWith(r as Read, offset as int) {
+export func qualityScoresWith(r as Read, offset as int) as list of int {
     # A `Read` can arrive from somewhere other than `parseFastq` - built by
     # hand, or carried in from another tool - and the one invariant FASTQ has is
     # that the quality is as long as the sequence. Both the parser and the
@@ -681,7 +681,7 @@ export func qualityScoresWith(r as Read, offset as int) {
  *         sequence lengths differ, a quality byte is outside 33..126, or a score
  *         decodes negative
  */
-export func meanQuality(r as Read) {
+export func meanQuality(r as Read) as float {
     return meanQualityWith($r, PHRED33);
 }
 
@@ -695,7 +695,7 @@ export func meanQuality(r as Read) {
  *         sequence lengths differ, a quality byte is outside 33..126, or a score
  *         decodes negative
  */
-export func meanQualityWith(r as Read, offset as int) {
+export func meanQualityWith(r as Read, offset as int) as float {
     def scores as list of int init qualityScoresWith($r, $offset);
     if (len($scores) == 0) {
         raiseError("read '" + $r.id + "' has no bases to average");
@@ -717,7 +717,7 @@ export func meanQualityWith(r as Read, offset as int) {
  * @throws {Error} kind "bioinformatics" when the score is negative
  * @example bioseq.errorProbability(30) == 0.001
  */
-export func errorProbability(score as int) {
+export func errorProbability(score as int) as float {
     if ($score < 0) {
         raiseError("a Phred score cannot be negative, got " + convert.toString($score));
     }

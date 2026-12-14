@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.27.0
+# pragma-jennifer-version: >=0.30.0
 
 # bioinformatics - transforms: turning one sequence into another.
 # Spliced into bioinformatics.j via include - not a standalone module.
@@ -26,7 +26,7 @@
  *         or mixes `T` and `U` so the alphabet cannot be told
  * @example bioseq.complement("ATGC") == "TACG"
  */
-export func complement(s as string) {
+export func complement(s as string) as string {
     def clean as string init requireNucleotide($s);
     return complementBytes($clean, isRnaSpelling($clean), false);
 }
@@ -41,7 +41,7 @@ export func complement(s as string) {
  *         or mixes `T` and `U`
  * @example bioseq.reverseComplement("ATGACGTTACATGGATAA") == "TTATCCATGTAACGTCAT"
  */
-export func reverseComplement(s as string) {
+export func reverseComplement(s as string) as string {
     def clean as string init requireNucleotide($s);
     return complementBytes($clean, isRnaSpelling($clean), true);
 }
@@ -58,7 +58,7 @@ export func reverseComplement(s as string) {
  *         that is not a residue
  * @example bioseq.reverse("ATGC") == "CGTA"
  */
-export func reverse(s as string) {
+export func reverse(s as string) as string {
     def clean as string init requireSequence($s);
     def buf as bytes init encoding.encode("utf-8", $clean);
     def out as bytes;
@@ -145,7 +145,7 @@ func complementBytes(clean as string, rna as bool, backwards as bool) {
  * @throws {Error} kind "bioinformatics" when the sequence is empty or not DNA
  * @example bioseq.transcribe("ATGC") == "AUGC"
  */
-export func transcribe(dna as string) {
+export func transcribe(dna as string) as string {
     def clean as string init requireDna($dna);
     return swapCode($clean, 84, 85);
 }
@@ -158,7 +158,7 @@ export func transcribe(dna as string) {
  * @throws {Error} kind "bioinformatics" when the sequence is empty or not RNA
  * @example bioseq.backTranscribe("AUGC") == "ATGC"
  */
-export func backTranscribe(rna as string) {
+export func backTranscribe(rna as string) as string {
     def clean as string init requireRna($rna);
     return swapCode($clean, 85, 84);
 }
@@ -201,7 +201,7 @@ func swapCode(clean as string, oldCode as int, newCode as int) {
  * @throws {Error} kind "bioinformatics" when the sequence is empty or not a nucleic acid
  * @example bioseq.translate("ATGACGTTACATGGATAA") == "MTLHG*"
  */
-export func translate(nt as string) {
+export func translate(nt as string) as string {
     return translateWith($nt, STANDARD);
 }
 
@@ -218,7 +218,7 @@ export func translate(nt as string) {
  *         acid, or a table value is not a single ASCII character
  * @example bioseq.translateWith($mito, bioseq.VERTEBRATE_MITOCHONDRIAL)
  */
-export func translateWith(nt as string, table as map of string to string) {
+export func translateWith(nt as string, table as map of string to string) as string {
     requireCodonTable($table);
     def clean as string init requireNucleotide($nt);
     return translateClean($clean, $table);
@@ -238,7 +238,7 @@ export func translateWith(nt as string, table as map of string to string) {
  *         sequence is empty or not a nucleic acid
  * @example bioseq.translateFrame("GATGACGTTACATGGATAA", 2) == "MTLHG*"
  */
-export func translateFrame(nt as string, frame as int) {
+export func translateFrame(nt as string, frame as int) as string {
     return translateFrameWith($nt, $frame, STANDARD);
 }
 
@@ -253,7 +253,10 @@ export func translateFrame(nt as string, frame as int) {
  *         sequence is empty or not a nucleic acid, or a table value is not a single
  *         ASCII character
  */
-export func translateFrameWith(nt as string, frame as int, table as map of string to string) {
+export func translateFrameWith(
+    nt as string,
+    frame as int,
+    table as map of string to string) as string {
     if ($frame == 0 or $frame < -3 or $frame > 3) {
         raiseError("frame must be one of 1, 2, 3, -1, -2, -3, got " + convert.toString($frame));
     }
@@ -280,7 +283,7 @@ export func translateFrameWith(nt as string, frame as int, table as map of strin
  * @return {list of Frame} one record per frame
  * @throws {Error} kind "bioinformatics" when the sequence is empty or not a nucleic acid
  */
-export func sixFrame(nt as string) {
+export func sixFrame(nt as string) as list of Frame {
     return sixFrameWith($nt, STANDARD);
 }
 
@@ -293,7 +296,7 @@ export func sixFrame(nt as string) {
  * @throws {Error} kind "bioinformatics" when the sequence is empty or not a nucleic
  *         acid, or a table value is not a single ASCII character
  */
-export func sixFrameWith(nt as string, table as map of string to string) {
+export func sixFrameWith(nt as string, table as map of string to string) as list of Frame {
     requireCodonTable($table);
     def clean as string init requireNucleotide($nt);
     def rna as bool init isRnaSpelling($clean);
@@ -466,7 +469,7 @@ func expandCodon(chars as list of string) {
  * @throws {Error} kind "bioinformatics" when the sequence is empty or not a nucleic acid
  * @example bioseq.splitCodons("ATGACGT") == ["ATG", "ACG"]
  */
-export func splitCodons(nt as string) {
+export func splitCodons(nt as string) as list of string {
     def clean as string init requireNucleotide($nt);
     def buf as bytes init encoding.encode("utf-8", $clean);
     def n as int init len($buf) - len($buf) % 3;
@@ -494,7 +497,7 @@ export func splitCodons(nt as string) {
  * @throws {Error} kind "bioinformatics" when the sequence is empty or not a protein
  * @example bioseq.oneToThree("MKV") == "MetLysVal"
  */
-export func oneToThree(protein as string) {
+export func oneToThree(protein as string) as string {
     def clean as string init requireProtein($protein);
     def out as bytes;
     for (def one in strings.chars($clean)) {
@@ -519,7 +522,7 @@ export func oneToThree(protein as string) {
  *         are byte offsets into the input as given
  * @example bioseq.threeToOne("Met-Lys-Val") == "MKV"
  */
-export func threeToOne(protein as string) {
+export func threeToOne(protein as string) as string {
     # Walk the bytes rather than slicing the string every three characters: a
     # string slice is rune-indexed, so taking one at offset i costs O(i) and the
     # whole loop goes quadratic. Separators are dropped in the same pass.

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.27.0
+# pragma-jennifer-version: >=0.30.0
 
 # bioinformatics - core: alphabets, validation, and the byte-loop conventions every
 # other topic is built on. Spliced into bioinformatics.j via include - not a standalone
@@ -208,7 +208,7 @@ func describeCode(code as int) {
  * @return {string} the retained residues, uppercased
  * @example bioseq.filterDna("1 atg acg > x") == "ATGACG"
  */
-export func filterDna(s as string) {
+export func filterDna(s as string) as string {
     return filterBy($s, DNA_ADMITS);
 }
 
@@ -218,7 +218,7 @@ export func filterDna(s as string) {
  * @param s {string} any text
  * @return {string} the retained residues, uppercased
  */
-export func filterRna(s as string) {
+export func filterRna(s as string) as string {
     return filterBy($s, RNA_ADMITS);
 }
 
@@ -228,7 +228,7 @@ export func filterRna(s as string) {
  * @param s {string} any text
  * @return {string} the retained residues, uppercased
  */
-export func filterProtein(s as string) {
+export func filterProtein(s as string) as string {
     return filterBy($s, PROTEIN_ADMITS);
 }
 
@@ -266,7 +266,7 @@ func filterBy(s as string, admits as list of bool) {
  * @param s {string} the candidate sequence
  * @return {bool} true when non-empty and wholly within `DNA_ALPHABET`
  */
-export func isDna(s as string) {
+export func isDna(s as string) as bool {
     return isAll($s, DNA_ADMITS);
 }
 
@@ -276,7 +276,7 @@ export func isDna(s as string) {
  * @param s {string} the candidate sequence
  * @return {bool} true when non-empty and wholly within `RNA_ALPHABET`
  */
-export func isRna(s as string) {
+export func isRna(s as string) as bool {
     return isAll($s, RNA_ADMITS);
 }
 
@@ -289,7 +289,7 @@ export func isRna(s as string) {
  * @param s {string} the candidate sequence
  * @return {bool} true when non-empty and wholly within `PROTEIN_ALPHABET`
  */
-export func isProtein(s as string) {
+export func isProtein(s as string) as bool {
     return isAll($s, PROTEIN_ADMITS);
 }
 
@@ -490,7 +490,7 @@ func requireKind(kind as int) {
  * @return {string} "DNA", "RNA" or "protein"
  * @throws {Error} kind "bioinformatics" when the value is not a molecule kind
  */
-export func kindName(kind as int) {
+export func kindName(kind as int) as string {
     requireKind($kind);
     if ($kind == DNA) {
         return "DNA";

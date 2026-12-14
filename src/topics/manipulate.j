@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.27.0
+# pragma-jennifer-version: >=0.30.0
 
 # bioinformatics - manipulate: generating, shuffling, mutating and slicing sequences.
 # Spliced into bioinformatics.j via include - not a standalone module.
@@ -37,7 +37,7 @@ export def const STANDARD_RESIDUES as string init "ACDEFGHIKLMNPQRSTVWY";
  * @throws {Error} kind "bioinformatics" when the length is not positive
  * @example bioseq.randomDna(20)
  */
-export func randomDna(n as int) {
+export func randomDna(n as int) as string {
     return randomFrom($n, DNA_BASES);
 }
 
@@ -48,7 +48,7 @@ export func randomDna(n as int) {
  * @return {string} the sequence
  * @throws {Error} kind "bioinformatics" when the length is not positive
  */
-export func randomRna(n as int) {
+export func randomRna(n as int) as string {
     return randomFrom($n, RNA_BASES);
 }
 
@@ -63,7 +63,7 @@ export func randomRna(n as int) {
  * @return {string} the sequence
  * @throws {Error} kind "bioinformatics" when the length is not positive
  */
-export func randomProtein(n as int) {
+export func randomProtein(n as int) as string {
     return randomFrom($n, STANDARD_RESIDUES);
 }
 
@@ -81,7 +81,7 @@ export func randomProtein(n as int) {
  *         one of `ACGT`, a weight is negative, or every weight is zero
  * @example bioseq.randomDnaWith(100, {"A": 30.0, "T": 30.0, "C": 20.0, "G": 20.0})
  */
-export func randomDnaWith(n as int, weights as map of string to float) {
+export func randomDnaWith(n as int, weights as map of string to float) as string {
     return randomWeighted($n, $weights, DNA_BASES);
 }
 
@@ -95,7 +95,7 @@ export func randomDnaWith(n as int, weights as map of string to float) {
  * @throws {Error} kind "bioinformatics" when the length is not positive, a key is not
  *         one of `ACGU`, a weight is negative, or every weight is zero
  */
-export func randomRnaWith(n as int, weights as map of string to float) {
+export func randomRnaWith(n as int, weights as map of string to float) as string {
     return randomWeighted($n, $weights, RNA_BASES);
 }
 
@@ -112,7 +112,7 @@ export func randomRnaWith(n as int, weights as map of string to float) {
  *         one of the twenty standard residues, a weight is negative, or every
  *         weight is zero
  */
-export func randomProteinWith(n as int, weights as map of string to float) {
+export func randomProteinWith(n as int, weights as map of string to float) as string {
     return randomWeighted($n, $weights, STANDARD_RESIDUES);
 }
 
@@ -238,7 +238,7 @@ func requirePositiveLength(n as int) {
  *         non-residue
  * @example bioseq.shuffle($promoter)
  */
-export func shuffle(s as string) {
+export func shuffle(s as string) as string {
     def clean as string init requireSequence($s);
     def buf as bytes init encoding.encode("utf-8", $clean);
     for (def i as int init len($buf) - 1; $i > 0; $i = $i - 1) {
@@ -270,7 +270,7 @@ export func shuffle(s as string) {
  *         unknown, or the sequence is empty or of the wrong alphabet
  * @example bioseq.mutate($gene, 0.01, bioseq.DNA)
  */
-export func mutate(s as string, rate as float, kind as int) {
+export func mutate(s as string, rate as float, kind as int) as string {
     requireKind($kind);
     if ($rate < 0.0 or $rate > 1.0) {
         raiseError("mutation rate must be between 0 and 1, got " + convert.toString($rate));
@@ -349,7 +349,7 @@ func differentResidue(pool as bytes, current as int) {
  *         non-residue, the range falls outside it, or runs backwards
  * @example bioseq.subrange("ATGCATGC", 3, 5) == "GCA"
  */
-export func subrange(s as string, from as int, through as int) {
+export func subrange(s as string, from as int, through as int) as string {
     def clean as string init requireSequence($s);
     if ($from < 1) {
         raiseError("positions count from 1, got " + convert.toString($from));
@@ -379,7 +379,7 @@ export func subrange(s as string, from as int, through as int) {
  *         or a parameter is not positive
  * @example bioseq.windows("ATGCATGC", 4, 4) == ["ATGC", "ATGC"]
  */
-export func windows(s as string, size as int, step as int) {
+export func windows(s as string, size as int, step as int) as list of string {
     def clean as string init requireSequence($s);
     if ($size <= 0) {
         raiseError("window size must be positive, got " + convert.toString($size));
