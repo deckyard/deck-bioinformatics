@@ -1,6 +1,6 @@
 [package]
 name = "@deckyard/bioinformatics"
-version = "0.5.0"
+version = "0.6.0"
 description = "sequence manipulation for DNA, RNA and protein"
 license = "LGPL-3.0-only"
 authors = ["mplx <mplx@jennifer-lang.dev>"]
@@ -12,5 +12,5 @@ homepage = "https://github.com/deckyard/deck-bioinformatics"
 manual = "https://deckyard.github.io/deck-bioinformatics/"
 
 [engines]
-jennifer = ">=0.27.0"
-jennifer-tiny = ">=0.27.0"
+jennifer = ">=0.30.0"
+jennifer-tiny = ">=0.30.0"
