@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.27.0
+# pragma-jennifer-version: >=0.30.0
 
 # bioinformatics - white-box tests for the search topic.
 # Spliced into bioinformatics_test.j via include - run with:
@@ -459,11 +459,11 @@ func testDigestFragmentsSliceBack() {
     }
 }
 
-# ------------------------------------------------- ordering, after the audit
+# ------------------------------------------------------------------ ordering
 
 func testSortSitesOrdersTotally() {
-    # the insertion sort was rewritten to shift in place rather than rebuild the
-    # list; the ordering it produces must not have changed
+    # the insertion sort shifts in place rather than rebuilding the list; the
+    # ordering must be total
     def names as list of string init ["PstI", "ApaI", "EcoRI", "KpnI", "BamHI", "HindIII"];
     def sites as list of Site init restrictionSites(POLYLINKER, $names);
     testing.assertEqual(len($sites), 6);
@@ -499,7 +499,7 @@ func testCoincidentCutsAreOrderedByName() {
 }
 
 func testPresenceScanAgreesWithTheFullScan() {
-    # enzymesCutting now uses a presence-only scan that stops at the first hit
+    # enzymesCutting uses a presence-only scan that stops at the first hit
     # and never builds a Match. It must agree exactly with the full scan.
     def cutting as list of string init enzymesCutting(POLYLINKER);
     for (def e in enzymes()) {
@@ -508,7 +508,7 @@ func testPresenceScanAgreesWithTheFullScan() {
     }
 }
 
-# ------------------------------------------------------- review fixes (search)
+# --------------------------------------------------------- edge cases (search)
 
 func testFindIupacOnRna() {
     # T and U are one base: N admits U, W admits A and U, and the reported text

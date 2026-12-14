@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.27.0
+# pragma-jennifer-version: >=0.30.0
 
 # bioinformatics - white-box tests for the compare topic.
 # Spliced into bioinformatics_test.j via include - run with:
@@ -369,17 +369,17 @@ func testDistancesAgreeWithAlignment() {
     testing.assertEqual($al.length - $al.identities, hammingDistance($one, $other));
 }
 
-# ------------------------------------------------- guards added after the audit
+# ----------------------------------------------------------------------- guards
 
 func testAlignmentRefusesAnOversizedMatrix() {
-    # The matrix costs about 1.1 KB a cell on 0.27.0, so two large sequences would
+    # The matrix costs about 0.2 KB a cell, so two large sequences would
     # exhaust memory rather than merely take a while. The guard raises instead.
     testing.assertThrows("alignTooBig", "limit");
 }
 
 func alignTooBig() {
     def opts as AlignOptions init dnaOptions();
-    # 2000 x 2000 is four million cells, well past the default million
+    # 2000 x 2000 is four million cells, twice the default
     alignGlobal(randomDna(2000), randomDna(2000), $opts);
 }
 
@@ -401,7 +401,7 @@ func testAlignmentLimitCountsCellsNotLength() {
 
 func testInconsistentAlignmentRaisesBioseqNotRuntime() {
     # Alignment is exported, so one can arrive built by hand. A record whose
-    # length disagrees with its rows used to reach the slicing in
+    # length disagrees with its rows must not reach the slicing in
     # formatAlignment and fail with a raw interpreter error, breaking the
     # one-error-shape contract for anyone catching on kind.
     testing.assertThrows("formatInconsistent", "bioinformatics");
@@ -445,7 +445,7 @@ func testWellFormedAlignmentsStillPass() {
     }
 }
 
-# ------------------------------------------------------ review fixes (compare)
+# -------------------------------------------------------- edge cases (compare)
 
 func testFormatAlignmentExactText() {
     # width 3 over AT-GC / ATTGC: block one consumes 2 residues of a and 3 of b,

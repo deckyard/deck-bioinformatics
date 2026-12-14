@@ -1,7 +1,7 @@
 #!/usr/bin/env -S jennifer run
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.27.0
+# pragma-jennifer-version: >=0.30.0
 
 # bioinformatics - the measurements behind the deck's implementation conventions.
 #
@@ -42,11 +42,10 @@ def seq as string init makeSeq(N);
 io.printf("bioinformatics benchmarks - %d nt\n\n", len($seq));
 
 # ---------------------------------------------------------------------------
-# 1. Per-residue access. On Jennifer 0.27.0 slicing an ASCII string costs the
-#    same wherever the slice starts, so both loops are linear and the bytes
-#    loop is about 1.5x faster (a string with any non-ASCII character is still
-#    rescanned on every slice). Hence: every per-residue loop in this deck walks
-#    a `bytes` buffer.
+# 1. Per-residue access. Slicing an ASCII string costs the same wherever the
+#    slice starts, so both loops are linear and the bytes loop is about 1.5x
+#    faster (a string with any non-ASCII character is still rescanned on every
+#    slice). Hence: every per-residue loop in this deck walks a `bytes` buffer.
 # ---------------------------------------------------------------------------
 
 io.printf("1. per-residue access\n");
@@ -111,9 +110,9 @@ io.printf("  (both %d long: %t)\n\n", N, len($outStr) == N and len($built) == N)
 #   for (def i as int init 0; $i < N; $i = $i + 1) { $slow = lists.push($slow, "A"); }
 
 # ---------------------------------------------------------------------------
-# 3. Table access. The deck was designed on the assumption that reading an
-#    exported module `def const` map copies it, and that tables therefore had to
-#    be passed in as parameters. Measured, it does not: reading the const inside
+# 3. Table access. Does reading an exported module `def const` map copy it, so
+#    that tables have to be passed in as parameters? Measured, it does not:
+#    reading the const inside
 #    the loop is indistinguishable from hoisting it into a local first, over the
 #    64-entry genetic code as well as over a small alphabet set. Threading it
 #    through a call is not measurably worse either - all three sit inside each

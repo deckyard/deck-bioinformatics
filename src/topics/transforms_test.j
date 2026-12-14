@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.27.0
+# pragma-jennifer-version: >=0.30.0
 
 # bioinformatics - white-box tests for the transforms topic.
 # Spliced into bioinformatics_test.j via include - run with:
@@ -346,11 +346,11 @@ func testTranslateThenSpellIsChainable() {
     testing.assertEqual(oneToThree(translate("ATGACGTTACATGGATAA")), "MetThrLeuHisGlyTer");
 }
 
-# ------------------------------------------------------ after the seq review
+# ----------------------------------------------------------- malformed input
 
 func testThreeToOneRejectsNonAsciiAtItsOffset() {
-    # "é" was kept as two bytes and the group decode failed with a runtime
-    # UTF-8 error; it is byte 2 of "MXéAB"
+    # "é" must not be kept as two bytes and fail the group decode with a
+    # runtime UTF-8 error; it is byte 2 of "MXéAB"
     def caught as string init "";
     try {
         threeToOne("MXéAB");
@@ -373,8 +373,8 @@ func testThreeToOneReportsTheRawOffset() {
 }
 
 func testTranslateRejectsAMalformedTable() {
-    # an empty value failed inside the codon loop with a runtime bytes error;
-    # a two-letter one was silently cut to its first letter
+    # an empty value must not fail inside the codon loop with a runtime bytes
+    # error, nor a two-letter one be silently cut to its first letter
     testing.assertThrows("translateEmptyValue", "bioinformatics");
     testing.assertThrows("translateLongValue", "bioinformatics");
     testing.assertThrows("frameEmptyValue", "bioinformatics");

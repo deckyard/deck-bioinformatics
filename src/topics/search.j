@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.27.0
+# pragma-jennifer-version: >=0.30.0
 
 # bioinformatics - search: finding things inside a sequence.
 # Spliced into bioinformatics.j via include - not a standalone module.
@@ -59,7 +59,7 @@ export def struct Match {
  *         non-residue, or the pattern is longer than the sequence
  * @example bioseq.find("AAA", "AA")   # two matches, at 0 and 1
  */
-export func find(s as string, pattern as string) {
+export func find(s as string, pattern as string) as list of Match {
     def subject as string init requireSequence($s);
     def needle as string init requireSequence($pattern);
     requireFits($subject, $needle);
@@ -84,7 +84,7 @@ export func find(s as string, pattern as string) {
  * @example bioseq.findIupac($dna, "GGWCC")
  * @example bioseq.findIupac("ACGU", "N")   # four matches
  */
-export func findIupac(s as string, pattern as string) {
+export func findIupac(s as string, pattern as string) as list of Match {
     def subject as string init requireNucleotide($s);
     def needle as string init requireNucleotide($pattern);
     requireFits($subject, $needle);
@@ -185,7 +185,7 @@ func scanIupac(hay as bytes, needle as string, strand as int) {
         # Reject on the first base with a single integer compare before paying
         # for a call. Nearly every pattern starts with an unambiguous base, so
         # this discards about three quarters of the offsets for the cost of one
-        # comparison - and a call per offset was measurably the larger cost.
+        # comparison - and a call per offset is measurably the larger cost.
         if ($anchor >= 0 and $hay[$i] != $anchor) {
             continue;
         }
@@ -284,7 +284,7 @@ func iupacHitAt(hay as bytes, at as int, expansions as list of bytes, m as int) 
  *         tolerance is negative
  * @example bioseq.findFuzzy($dna, "GAATTC", 1)
  */
-export func findFuzzy(s as string, pattern as string, maxMismatches as int) {
+export func findFuzzy(s as string, pattern as string, maxMismatches as int) as list of Match {
     def subject as string init requireSequence($s);
     def needle as string init requireSequence($pattern);
     requireFits($subject, $needle);
@@ -388,7 +388,7 @@ export def struct Orf {
  * @throws {Error} kind "bioinformatics" when the sequence is empty or not a nucleic
  *         acid, or `minAa` is negative
  */
-export func orfs(nt as string, minAa as int) {
+export func orfs(nt as string, minAa as int) as list of Orf {
     return orfsWith($nt, $minAa, 1);
 }
 
@@ -411,7 +411,7 @@ export func orfs(nt as string, minAa as int) {
  *         acid, `minAa` is negative, or the table id is unknown
  * @example bioseq.orfsWith($genome, 50, 11)   # bacterial starts
  */
-export func orfsWith(nt as string, minAa as int, tableId as int) {
+export func orfsWith(nt as string, minAa as int, tableId as int) as list of Orf {
     def clean as string init requireNucleotide($nt);
     if ($minAa < 0) {
         raiseError("minimum ORF length cannot be negative, got " + convert.toString($minAa));
@@ -608,7 +608,11 @@ export def struct Region {
  * @see Gardiner-Garden M, Frommer M (1987) J Mol Biol 196:261-282
  * @example bioseq.cpgIslands($promoter, 200, 50.0, 0.6)
  */
-export func cpgIslands(s as string, window as int, minGc as float, minObsExp as float) {
+export func cpgIslands(
+    s as string,
+    window as int,
+    minGc as float,
+    minObsExp as float) as list of Region {
     def clean as string init requireDna($s);
     if ($window <= 0) {
         raiseError("window must be positive, got " + convert.toString($window));
@@ -892,7 +896,7 @@ export def struct Site {
  *         enzyme is not in the table
  * @example bioseq.restrictionSites($plasmid, ["EcoRI", "BamHI"])
  */
-export func restrictionSites(s as string, names as list of string) {
+export func restrictionSites(s as string, names as list of string) as list of Site {
     def clean as string init requireDna($s);
     def found as list of Site;
     def asked as map of string to bool;
@@ -1104,7 +1108,7 @@ func sitePrecedes(a as Site, b as Site) {
  * @return {list of string} enzyme names, alphabetical
  * @throws {Error} kind "bioinformatics" when the sequence is empty or not DNA
  */
-export func enzymesCutting(s as string) {
+export func enzymesCutting(s as string) as list of string {
     def clean as string init requireDna($s);
     def buf as bytes init encoding.encode("utf-8", $clean);
     def out as list of string;
@@ -1150,8 +1154,8 @@ func hasSite(hay as bytes, needle as string) {
     }
     # A degenerate site stands for a small set of concrete ones - `CCWGG` is two
     # sequences, `GANTC` four - and each of those can go to the native search
-    # too. Nine of the deck's enzymes take this path, and before it existed they
-    # accounted for the entire cost of scanning the table.
+    # too. Nine of the deck's enzymes take this path; scanned interpreted, they
+    # would account for the entire cost of scanning the table.
     def concrete as list of string init expandSite($needle, MAX_SITE_EXPANSION);
     if (len($concrete) > 0) {
         for (def pattern in $concrete) {
@@ -1267,7 +1271,7 @@ func anchorByte(expansion as bytes) {
  * @return {list of string} enzyme names, alphabetical
  * @throws {Error} kind "bioinformatics" when the sequence is empty or not DNA
  */
-export func nonCutters(s as string) {
+export func nonCutters(s as string) as list of string {
     def cutting as map of string to bool;
     for (def name in enzymesCutting($s)) {
         $cutting[$name] = true;
@@ -1322,7 +1326,10 @@ export def struct Fragment {
  *         enzyme is not in the table
  * @example bioseq.restrictionDigest($plasmid, ["EcoRI"], true)
  */
-export func restrictionDigest(s as string, names as list of string, circular as bool) {
+export func restrictionDigest(
+    s as string,
+    names as list of string,
+    circular as bool) as list of Fragment {
     def clean as string init requireDna($s);
     def n as int init len($clean);
     def sites as list of Site init restrictionSites($clean, $names);

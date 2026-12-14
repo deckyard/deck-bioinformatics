@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.27.0
+# pragma-jennifer-version: >=0.30.0
 
 /**
  * @deckyard/bioinformatics - sequence manipulation for DNA, RNA and protein.
@@ -22,7 +22,6 @@
  * boundary. Tests: `bioinformatics_test.j`.
  *
  * @module bioinformatics
- * @version 0.3.0
  * @license LGPL-3.0-only
  * @see https://www.bioinformatics.org/sms2/
  * @see https://docs.jennifer-lang.dev/milestones.html#m274---bioinformatics

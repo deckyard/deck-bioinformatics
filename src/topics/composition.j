@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.27.0
+# pragma-jennifer-version: >=0.30.0
 
 # bioinformatics - composition: what a sequence is made of, and what that implies.
 # Spliced into bioinformatics.j via include - not a standalone module.
@@ -27,7 +27,7 @@
  * @throws {Error} kind "bioinformatics" when the sequence is empty or not a nucleic acid
  * @example bioseq.baseCount("ATGC")["A"] == 1
  */
-export func baseCount(s as string) {
+export func baseCount(s as string) as map of string to int {
     return countResidues(requireNucleotide($s));
 }
 
@@ -38,7 +38,7 @@ export func baseCount(s as string) {
  * @return {map of string to int} residue -> count
  * @throws {Error} kind "bioinformatics" when the sequence is empty or not a protein
  */
-export func residueCount(p as string) {
+export func residueCount(p as string) as map of string to int {
     return countResidues(requireProtein($p));
 }
 
@@ -79,7 +79,7 @@ func countResidues(clean as string) {
  * @return {map of string to float} residue -> percentage
  * @throws {Error} kind "bioinformatics" when the sequence is empty or not a nucleic acid
  */
-export func baseFrequency(s as string) {
+export func baseFrequency(s as string) as map of string to float {
     return toPercentages(baseCount($s));
 }
 
@@ -90,7 +90,7 @@ export func baseFrequency(s as string) {
  * @return {map of string to float} residue -> percentage
  * @throws {Error} kind "bioinformatics" when the sequence is empty or not a protein
  */
-export func residueFrequency(p as string) {
+export func residueFrequency(p as string) as map of string to float {
     return toPercentages(residueCount($p));
 }
 
@@ -127,7 +127,7 @@ func toPercentages(counts as map of string to int) {
  * @throws {Error} kind "bioinformatics" when the sequence is empty or not a nucleic acid
  * @example bioseq.gcContent("ATGCGC") == 66.66666666666667
  */
-export func gcContent(s as string) {
+export func gcContent(s as string) as float {
     def clean as string init requireNucleotide($s);
     def buf as bytes init encoding.encode("utf-8", $clean);
     def n as int init len($buf);
@@ -148,7 +148,7 @@ export func gcContent(s as string) {
  * @return {float} the AT percentage, 0 to 100
  * @throws {Error} kind "bioinformatics" when the sequence is empty or not a nucleic acid
  */
-export func atContent(s as string) {
+export func atContent(s as string) as float {
     def clean as string init requireNucleotide($s);
     def buf as bytes init encoding.encode("utf-8", $clean);
     def n as int init len($buf);
@@ -176,7 +176,7 @@ export func atContent(s as string) {
  *         or a parameter is not positive
  * @example bioseq.gcWindows($genome, 100, 50)
  */
-export func gcWindows(s as string, size as int, step as int) {
+export func gcWindows(s as string, size as int, step as int) as list of float {
     def clean as string init requireNucleotide($s);
     if ($size <= 0) {
         raiseError("window size must be positive, got " + convert.toString($size));
@@ -230,7 +230,7 @@ export func gcWindows(s as string, size as int, step as int) {
  *         or of the wrong alphabet, or it carries an ambiguity code
  * @example bioseq.molecularWeight("ATGC", bioseq.DNA)   # 1173.82528
  */
-export func molecularWeight(s as string, kind as int) {
+export func molecularWeight(s as string, kind as int) as float {
     requireKind($kind);
     if ($kind == PROTEIN) {
         def protein as string init requireProtein($s);
@@ -289,7 +289,7 @@ export func molecularWeight(s as string, kind as int) {
  * @see Wallace RB et al. (1979) Nucleic Acids Res 6:3543-3557
  * @example bioseq.meltingTemp("ATGCATGCATGCATGC") == 48.0
  */
-export func meltingTemp(s as string) {
+export func meltingTemp(s as string) as float {
     def clean as string init requireUnambiguousDna($s);
     def buf as bytes init encoding.encode("utf-8", $clean);
     def at as int init 0;
@@ -313,7 +313,7 @@ export func meltingTemp(s as string) {
  * @throws {Error} kind "bioinformatics" when the sequence is too short, not DNA, or
  *         carries an ambiguity code
  */
-export func meltingTempNn(s as string) {
+export func meltingTempNn(s as string) as float {
     return meltingTempNnWith($s, 250.0, 50.0);
 }
 
@@ -341,7 +341,7 @@ export func meltingTempNn(s as string) {
  *         once scaled to molar, or the conditions give no positive Tm in kelvin
  * @see SantaLucia J (1998) PNAS 95:1460-1465
  */
-export func meltingTempNnWith(s as string, primerNm as float, saltMm as float) {
+export func meltingTempNnWith(s as string, primerNm as float, saltMm as float) as float {
     def clean as string init requireUnambiguousDna($s);
     if (len($clean) < 2) {
         raiseError("the nearest-neighbour model needs at least two bases, got " +
@@ -454,7 +454,7 @@ func requireUnambiguousDna(s as string) {
  *         carries an ambiguity code
  * @example bioseq.netCharge("MKKK", 7.0)
  */
-export func netCharge(p as string, ph as float) {
+export func netCharge(p as string, ph as float) as float {
     def clean as string init requireProtein($p);
     def counts as list of int init ionisableCounts($clean);
     return chargeOfCounts($counts, presentCodes($counts), $ph);
@@ -464,9 +464,9 @@ export func netCharge(p as string, ph as float) {
  * Tally the ionisable residues once, so a pH sweep does not re-walk the protein.
  *
  * `isoelectricPoint` evaluates the charge up to a hundred times while it
- * bisects. Walking every residue each time made the cost proportional to length
- * times iterations; counting first makes the sweep proportional to the seven
- * ionisable residue types instead. On a 20 000-residue protein that was the
+ * bisects. Walking every residue each time would make the cost proportional to
+ * length times iterations; counting first makes the sweep proportional to the
+ * seven ionisable residue types instead. On a 20 000-residue protein that is the
  * difference between seven seconds and a few milliseconds.
  *
  * @param clean {string} a validated protein sequence
@@ -567,7 +567,7 @@ func presentCodes(counts as list of int) {
  *         carries an ambiguity code
  * @example bioseq.isoelectricPoint("MKWVTFISLLLLFSSAYS")
  */
-export func isoelectricPoint(p as string) {
+export func isoelectricPoint(p as string) as float {
     def clean as string init requireProtein($p);
     def counts as list of int init ionisableCounts($clean);
     def present as list of int init presentCodes($counts);
@@ -601,7 +601,7 @@ export func isoelectricPoint(p as string) {
  *         carries an ambiguity code
  * @see Kyte J, Doolittle RF (1982) J Mol Biol 157:105-132
  */
-export func gravy(p as string) {
+export func gravy(p as string) as float {
     def clean as string init requireProtein($p);
     def buf as bytes init encoding.encode("utf-8", $clean);
     def n as int init len($buf);
@@ -624,7 +624,7 @@ export func gravy(p as string) {
  * @return {float} the fraction, 0 to 1
  * @throws {Error} kind "bioinformatics" when the sequence is empty or not a protein
  */
-export func aromaticity(p as string) {
+export func aromaticity(p as string) as float {
     def clean as string init requireProtein($p);
     def hits as int init 0;
     for (def residue in strings.chars($clean)) {
@@ -671,7 +671,7 @@ export def struct DnaStats {
  * @return {DnaStats} the summary
  * @throws {Error} kind "bioinformatics" when the sequence is empty or not DNA
  */
-export func dnaStats(s as string) {
+export func dnaStats(s as string) as DnaStats {
     def clean as string init requireDna($s);
     def counts as map of string to int init countResidues($clean);
     def ambiguous as bool init false;
@@ -730,7 +730,7 @@ export def struct ProteinStats {
  * @return {ProteinStats} the summary
  * @throws {Error} kind "bioinformatics" when the sequence is empty or not a protein
  */
-export func proteinStats(p as string) {
+export func proteinStats(p as string) as ProteinStats {
     def clean as string init requireProtein($p);
     def counts as map of string to int init countResidues($clean);
     def ambiguous as bool init false;
@@ -785,7 +785,7 @@ export def struct CodonUse {
  * @throws {Error} kind "bioinformatics" when the sequence is empty, not a nucleic acid,
  *         or shorter than one codon
  */
-export func codonUsage(nt as string) {
+export func codonUsage(nt as string) as list of CodonUse {
     return codonUsageWith($nt, STANDARD);
 }
 
@@ -804,7 +804,7 @@ export func codonUsage(nt as string) {
  * @throws {Error} kind "bioinformatics" when the sequence is empty, not a nucleic acid,
  *         or shorter than one codon
  */
-export func codonUsageWith(nt as string, table as map of string to string) {
+export func codonUsageWith(nt as string, table as map of string to string) as list of CodonUse {
     def codons as list of string init splitCodons($nt);
     if (len($codons) == 0) {
         raiseError("sequence is shorter than one codon");

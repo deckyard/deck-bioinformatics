@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.27.0
+# pragma-jennifer-version: >=0.30.0
 
 # bioinformatics - white-box tests for the formats topic.
 # Spliced into bioinformatics_test.j via include - run with:
@@ -407,7 +407,7 @@ func testParsedFastaFeedsTheTransforms() {
     testing.assertEqual(translate($gene.sequence), "MALWMRLL");
 }
 
-# ------------------------------------------------- the record cap, after the audit
+# ------------------------------------------------------------------ the record cap
 
 func testRecordCapIsGenerous() {
     # nothing real approaches it
@@ -420,12 +420,12 @@ func testOrdinaryFilesAreUnaffected() {
     testing.assertEqual(len(parseFastq(FASTQ_TWO)), 2);
 }
 
-# --------------------------------------- the Read invariant, after the OC audit
+# ----------------------------------------------------------- the Read invariant
 
 func testQualityVerbsRejectARaggedRead() {
     # A Read can be built by hand rather than parsed. The one invariant FASTQ
-    # has is that quality is as long as sequence; before this was checked, a
-    # ragged read reported a confident mean over whichever bases had a score.
+    # has is that quality is as long as sequence; unchecked, a ragged read
+    # would report a confident mean over whichever bases had a score.
     testing.assertThrows("qualityOfRaggedRead", "bioinformatics");
     testing.assertThrows("meanOfRaggedRead", "bioinformatics");
 }
@@ -463,8 +463,8 @@ func testMeanQualityIsNotTruncated() {
 }
 
 func testRecordCapIsCheckedBeforeAllocating() {
-    # the cap used to be applied after the record was appended, so one more
-    # existed than the limit allowed; the guard now runs first
+    # the cap is checked before a record is appended, so no more exist than
+    # the limit allows
     testing.assertEqual(len(parseFasta(FASTA_TWO)), 2);
     testing.assertEqual(len(parseFastq(FASTQ_TWO)), 2);
 }
@@ -494,7 +494,7 @@ func roomPastMaxRecords() {
     requireRoom(MAX_RECORDS + 1, MAX_RECORDS, "records");
 }
 
-# ------------------------------------------------------ after the seq review
+# ---------------------------------------------------------------- edge cases
 
 func testHeaderSplitCountsRunes() {
     # The cut was found as a byte offset and applied as a rune index, so a
@@ -610,8 +610,8 @@ func testWritersEmitTheTrimmedId() {
 }
 
 func testParseFastaSkipsCommentLines() {
-    # ';' lines were folded into the sequence (";commentACGT"); toPlain already
-    # dropped them
+    # ';' lines are comments, not part of the sequence (";commentACGT"), as in
+    # toPlain
     def r as Record init parseFasta(";file comment\n>x\n;comment\nACGT\n  ;indented\nGG\n")[0];
     testing.assertEqual($r.sequence, "ACGTGG");
 }

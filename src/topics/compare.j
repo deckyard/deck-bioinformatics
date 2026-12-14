@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.27.0
+# pragma-jennifer-version: >=0.30.0
 
 # bioinformatics - compare: pairwise alignment and distance.
 # Spliced into bioinformatics.j via include - not a standalone module.
@@ -10,12 +10,9 @@
 # precomputed into a map keyed by the two bytes, so the inner loop builds no
 # string and calls no helper.
 #
-# Measured (examples/bench.j) on Jennifer 0.27.0: about 380 000 cells a second;
-# 200 x 200 about an eighth of a second, 400 x 400 under half a second. Memory
-# binds first: about 1.1 KB a cell, because every entry is a boxed interpreter
-# value. 1000 x 1000 measured 1135 MB resident and 2000 x 2000 is an
-# out-of-memory kill. On 0.28.0: about 500 000 cells a second and about 0.2 KB
-# a cell (1000 x 1000 221 MB; 2000 x 2000 636 MB in 7 s). Hence
+# About 650 000 cells a second (examples/bench.j times it). Memory binds
+# first: about 0.2 KB a cell, because every entry is a boxed interpreter value,
+# so 1414 x 1414 (two million cells) holds about 400 MB. Hence
 # `AlignOptions.maxCells`, on by default. Whole-genome throughput is out of
 # scope.
 #
@@ -24,12 +21,11 @@
 /**
  * The default `AlignOptions.maxCells`: the largest DP matrix an alignment builds.
  *
- * The matrix has `(len(a) + 1) * (len(b) + 1)` cells, so 999 x 999 residues is
- * the largest square alignment under this limit: 1135 MB resident on Jennifer
- * 0.27.0 (about 1.1 KB a cell), 221 MB on 0.28.0 (about 0.2 KB). Once the
- * floor is 0.28.0, 2 000 000 is a reasonable default.
+ * The matrix has `(len(a) + 1) * (len(b) + 1)` cells, so 1413 x 1413 residues
+ * is the largest square alignment under this limit, about 400 MB resident
+ * (about 0.2 KB a cell).
  */
-export def const DEFAULT_MAX_ALIGNMENT_CELLS as int init 1000000;
+export def const DEFAULT_MAX_ALIGNMENT_CELLS as int init 2000000;
 
 /**
  * How two residues are scored against each other, and what a gap costs.
@@ -42,8 +38,7 @@ export def const DEFAULT_MAX_ALIGNMENT_CELLS as int init 1000000;
  *        `BLOSUM62`; when non-empty it replaces `matchScore` and
  *        `mismatchScore` entirely
  * @field maxCells {int} largest DP matrix to build, `(len(a) + 1) * (len(b) + 1)`
- *        cells; 0 or less removes the limit (about 1.1 KB a cell on
- *        0.27.0, 0.2 KB on 0.28.0)
+ *        cells; 0 or less removes the limit (about 0.2 KB a cell)
  */
 export def struct AlignOptions {
     matchScore as int,
@@ -59,7 +54,7 @@ export def struct AlignOptions {
  *
  * @return {AlignOptions} the defaults
  */
-export func dnaOptions() {
+export func dnaOptions() as AlignOptions {
     def none as map of string to int;
     return AlignOptions{
         matchScore: 2,
@@ -77,7 +72,7 @@ export func dnaOptions() {
  *
  * @return {AlignOptions} the defaults
  */
-export func proteinOptions() {
+export func proteinOptions() as AlignOptions {
     return AlignOptions{
         matchScore: 1,
         mismatchScore: -1,
@@ -100,7 +95,7 @@ export func proteinOptions() {
  * @return {int} the substitution score
  * @example bioseq.substitutionScore(bioseq.BLOSUM62, "W", "W") == 11
  */
-export func substitutionScore(matrix as map of string to int, a as string, b as string) {
+export func substitutionScore(matrix as map of string to int, a as string, b as string) as int {
     def forward as string init $a + $b;
     if (maps.has($matrix, $forward)) {
         return $matrix[$forward];
@@ -160,7 +155,7 @@ export def struct Alignment {
  * @see Needleman SB, Wunsch CD (1970) J Mol Biol 48:443-453
  * @example bioseq.alignGlobal($one, $other, bioseq.dnaOptions())
  */
-export func alignGlobal(a as string, b as string, opts as AlignOptions) {
+export func alignGlobal(a as string, b as string, opts as AlignOptions) as Alignment {
     return align($a, $b, $opts, false);
 }
 
@@ -182,7 +177,7 @@ export func alignGlobal(a as string, b as string, opts as AlignOptions) {
  *         non-residue; kind "limit" when the matrix would exceed `opts.maxCells`
  * @see Smith TF, Waterman MS (1981) J Mol Biol 147:195-197
  */
-export func alignLocal(a as string, b as string, opts as AlignOptions) {
+export func alignLocal(a as string, b as string, opts as AlignOptions) as Alignment {
     return align($a, $b, $opts, true);
 }
 
@@ -229,10 +224,10 @@ func align(a as string, b as string, opts as AlignOptions, local as bool) {
         # of the packed score key is computed once here rather than per cell.
         #
         # A fuller version of this - a per-row table of scores indexed by a
-        # compact alphabet - was written and measured at 2% on a 400 x 400
-        # alignment, which is inside this machine's noise. It was removed again:
-        # seventy lines of machinery for nothing measurable is a bad trade, and
-        # the DP loop is otherwise already at the interpreter's floor.
+        # compact alphabet - measures at 2% on a 400 x 400 alignment, which is
+        # inside this machine's noise: seventy lines of machinery for nothing
+        # measurable is a bad trade, and the DP loop is otherwise already at
+        # the interpreter's floor.
         def fixed as int init $ax[$i - 1] * 256;
         if ($local) {
             $dp[] = 0;
@@ -269,8 +264,8 @@ func align(a as string, b as string, opts as AlignOptions, local as bool) {
 /**
  * Refuse an alignment whose matrix would not fit in memory.
  *
- * The matrix is `(n + 1) * (m + 1)` boxed values at about 1.1 KB each on
- * Jennifer 0.27.0 (about 0.2 KB on 0.28.0), so the product is what matters
+ * The matrix is `(n + 1) * (m + 1)` boxed values at about 0.2 KB each, so the
+ * product is what matters
  * rather than either length. Raising rather than trying and being killed lets
  * a caller fall back - to a local alignment on a windowed region, or to a
  * distance instead.
@@ -278,7 +273,7 @@ func align(a as string, b as string, opts as AlignOptions, local as bool) {
  * Passing 0 removes the ceiling entirely. That is deliberate - a caller who has
  * the memory and means it should not be overruled by the library - but it is
  * the one way to make this deck exhaust the host's memory, and two sequences of
- * five thousand residues would need about 27 GB on 0.27.0, 5 GB on 0.28.0.
+ * five thousand residues would need about 5 GB.
  * Remove the limit only for inputs whose size you already know.
  *
  * @param n {int} length of the first sequence
@@ -497,7 +492,7 @@ func reverseBytes(buf as bytes) {
  * @return {float} percent identity, 0 to 100
  * @throws {Error} kind "bioinformatics" when the alignment is empty
  */
-export func percentIdentity(al as Alignment) {
+export func percentIdentity(al as Alignment) as float {
     requireAligned($al);
     return 100.0 * $al.identities / $al.length;
 }
@@ -512,7 +507,7 @@ export func percentIdentity(al as Alignment) {
  * @return {float} percent similarity, 0 to 100
  * @throws {Error} kind "bioinformatics" when the alignment is empty
  */
-export func percentSimilarity(al as Alignment) {
+export func percentSimilarity(al as Alignment) as float {
     requireAligned($al);
     return 100.0 * $al.similarities / $al.length;
 }
@@ -524,7 +519,7 @@ export func percentSimilarity(al as Alignment) {
  * @return {float} percent gaps, 0 to 100
  * @throws {Error} kind "bioinformatics" when the alignment is empty
  */
-export func percentGaps(al as Alignment) {
+export func percentGaps(al as Alignment) as float {
     requireAligned($al);
     return 100.0 * $al.gaps / $al.length;
 }
@@ -534,10 +529,10 @@ export func percentGaps(al as Alignment) {
  *
  * `Alignment` is an exported struct, so one can arrive from somewhere other
  * than `alignGlobal` - built by hand, or carried in from another aligner. A
- * record whose `length` disagrees with its rows used to reach the slicing in
- * `formatAlignment` and fail with a raw interpreter error rather than this
- * deck's, which broke the one-error-shape contract for anyone catching on
- * `kind`. Checking the invariant here keeps that promise.
+ * record whose `length` disagrees with its rows would otherwise reach the
+ * slicing in `formatAlignment` and fail with a raw interpreter error rather
+ * than this deck's, breaking the one-error-shape contract for anyone catching
+ * on `kind`. Checking the invariant here keeps that promise.
  *
  * @param al {Alignment} the alignment
  * @throws {Error} kind "bioinformatics" when it is empty or its fields disagree
@@ -567,7 +562,7 @@ func requireAligned(al as Alignment) {
  * @throws {Error} kind "bioinformatics" when the alignment is empty or the width is not
  *         positive
  */
-export func formatAlignment(al as Alignment, width as int) {
+export func formatAlignment(al as Alignment, width as int) as string {
     requireAligned($al);
     if ($width <= 0) {
         raiseError("block width must be positive, got " + convert.toString($width));
@@ -635,7 +630,7 @@ func countResidues2(chunk as bytes) {
  *         non-residue, or the two differ in length
  * @example bioseq.hammingDistance("ATGC", "ATCC") == 1
  */
-export func hammingDistance(a as string, b as string) {
+export func hammingDistance(a as string, b as string) as int {
     def left as string init requireSequence($a);
     def right as string init requireSequence($b);
     if (len($left) != len($right)) {
@@ -658,8 +653,8 @@ export func hammingDistance(a as string, b as string) {
  * The largest `len(a) * len(b)` that `editDistance` computes.
  *
  * Two 1500-residue sequences (2 250 000 cells) fit, two of 1600 do not; the
- * 1500 x 1500 case takes 5.5 s on Jennifer 0.27.0 (about 2.4 microseconds a
- * cell) and 3.0 s on 0.28.0 (about 1.3). Memory is linear and does not bind.
+ * 1500 x 1500 case takes about 2.5 s (about 1.1 microseconds a cell). Memory
+ * is linear and does not bind.
  */
 export def const MAX_EDIT_DISTANCE_CELLS as int init 2500000;
 
@@ -669,7 +664,7 @@ export def const MAX_EDIT_DISTANCE_CELLS as int init 2500000;
  * Levenshtein distance: insertions, deletions and substitutions each cost one.
  * Two rows of `len(b) + 1` entries instead of a full matrix, so memory is O(m)
  * in the second sequence's length (pass the shorter one second); time is O(n*m)
- * at about 2.4 microseconds a cell on 0.27.0 (1.3 on 0.28.0), so
+ * at about 1.1 microseconds a cell, so
  * `len(a) * len(b)` is capped at `MAX_EDIT_DISTANCE_CELLS`.
  * `AlignOptions.maxCells` does not apply.
  *
@@ -680,7 +675,7 @@ export def const MAX_EDIT_DISTANCE_CELLS as int init 2500000;
  *         non-residue; kind "limit" when `len(a) * len(b)` exceeds `MAX_EDIT_DISTANCE_CELLS`
  * @example bioseq.editDistance("ATGC", "AGC") == 1
  */
-export func editDistance(a as string, b as string) {
+export func editDistance(a as string, b as string) as int {
     def left as string init requireSequence($a);
     def right as string init requireSequence($b);
     def ax as bytes init encoding.encode("utf-8", $left);

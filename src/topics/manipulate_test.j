@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.27.0
+# pragma-jennifer-version: >=0.30.0
 
 # bioinformatics - white-box tests for the manipulate topic.
 # Spliced into bioinformatics_test.j via include - run with:
@@ -419,7 +419,7 @@ func testShuffleDestroysMotifsButNotComposition() {
     testing.assertTrue($kept < 10);
 }
 
-# ------------------------------------------------------ after the seq review
+# ------------------------------------------------------------ weighted draws
 
 func testWeightKeysAreSingleResidues() {
     # "AC" passed strings.contains("ACGT", ...) and drew only its first byte;
