@@ -77,8 +77,8 @@ cutTop`.
 
 Generated data and hand-written accessors live in separate files (`tabledata.j`
 and `tables.j`, `enzymedata.j` and `enzymes.j`), so a generator only overwrites
-files holding nothing but `def const`. The first version had no split, and
-regenerating deleted accessors appended to the output. CI regenerates both
+files holding nothing but `def const`, and accessors appended to the output
+are never deleted by a regeneration. CI regenerates both
 files and fails when they differ from the committed ones.
 
 ### Helpers return, they do not fill
@@ -90,57 +90,36 @@ iteration copies it each time, so hot loops inline small tests instead.
 
 ## Performance
 
-The measurements come from `examples/bench.j`, best of several runs on one
-developer machine. Compare ratios, not milliseconds: on a machine about twice
-as fast every conclusion still holds, so a different absolute number is not a
-regression. `jennifer run examples/bench.j` shows yours.
+`jennifer run examples/bench.j` times the approaches below on your machine.
+Compare ratios between them, not absolute times.
 
 ### Byte loops, not string indexing
 
-On Jennifer 0.27.0 a slice of an ASCII string costs the same wherever it
-starts, so `$s[$i..$i + 1]` over a sequence is linear. A string holding any
-non-ASCII character is still rescanned from the start on every slice, and a
-per-character loop over it is quadratic. Indexing `bytes` stays faster, so
-hot loops convert once to `bytes`, index that, and convert back:
-
-| over 20 000 residues | 0.27.0 | 0.28.0 |
-| - | - | - |
-| `$s[$i..$i + 1]` | 28 ms | 15 ms |
-| `$b[$i]` on a `bytes` buffer | 18 ms | 10 ms |
+A slice of an ASCII string costs the same wherever it starts, so
+`$s[$i..$i + 1]` over a sequence is linear. A string holding any non-ASCII
+character is still rescanned from the start on every slice, and a
+per-character loop over it is quadratic. Indexing `bytes` is faster, so hot
+loops convert once to `bytes`, index that, and convert back.
 
 ### Accretion into a bytes buffer
 
 `lists.push` returns a new list each time, so building a result with it copies
-the whole result per step:
-
-| building a 20 000-residue result | 0.27.0 | 0.28.0 |
-| - | - | - |
-| `lists.push` in a loop | 54 700 ms | 27 900 ms |
-| `$out[] = code;` append | 19 ms | 7 ms |
-| `$s + "A"` concatenation | 160 ms | 160 ms |
-
-Parsers and writers collect pieces in a `list of string` and join once:
-string `+` onto a growing result made an 8000-read FASTQ write take 28 s and an
-800 kb FASTA parse 4.5 s before the change.
+the whole result per step and is quadratic. `$out[] = code;` appends in place
+and is the fastest way to build a result; `$s + "A"` concatenation copies the
+string per step. Parsers and writers collect pieces in a `list of string` and
+join once.
 
 ### Plain maps beat clever encodings
 
-Three implementations of the `translate` loop, over 10 000 codons:
-
-| | 0.27.0 | 0.28.0 |
-| - | - | - |
-| string-slice codon key, map lookup | **27 ms** | **12 ms** |
-| key rebuilt from bytes, map lookup | 59 ms | not measured |
-| base-4 packed index into a 64-entry table | 33 ms | not measured |
-| the deck's `translate` | 100 ms | 34 ms |
-
-The packed index loses to the slice key because its three helper calls per
-codon cost more than the slice. So the genetic codes stay plain
-`map of string to string`, and a helper call inside a per-residue loop is
-avoided: case folding is written inline as `if ($c >= 97 and $c <= 122)`.
-`translate` still rebuilds each key from bytes (a `bytes` buffer and a decode
-per codon), so a slice-key loop over the same map is about three times faster
-than it on both versions.
+Of three implementations of the `translate` loop, a string-slice codon key
+with a map lookup is the fastest; a key rebuilt from bytes and a base-4 packed
+index into a 64-entry table are both slower. The packed index loses to the
+slice key because its three helper calls per codon cost more than the slice.
+So the genetic codes stay plain `map of string to string`, and a helper call
+inside a per-residue loop is avoided: case folding is written inline as
+`if ($c >= 97 and $c <= 122)`. `translate` still rebuilds each key from bytes
+(a `bytes` buffer and a decode per codon), so a slice-key loop over the same
+map is faster than it.
 
 ### Clean input takes a fast path
 
@@ -152,21 +131,10 @@ the admitted-character lists.
 
 ### Alignment is the one quadratic surface
 
-Everything else is linear in sequence length.
-
-| | cells | 0.27.0 | 0.28.0 |
-| - | - | - | - |
-| 50 x 50 | 2 500 | 8 ms | 4 ms |
-| 100 x 100 | 10 000 | 31 ms | 18 ms |
-| 200 x 200 | 40 000 | 120 ms | 79 ms |
-| 400 x 400 | 160 000 | 420 ms | 300 ms |
-
-About 380 000 cells a second on 0.27.0, about 500 000 on 0.28.0: linear in
-cells, so quadratic in sequence length.
-A few hundred residues a side is comfortable; a chromosome is out of scope. The
-50 x 50 row carries some fixed overhead; the linear shape shows from 100 x 100
-on. Memory and the `maxCells` guard are in
-[Comparison](compare.md#performance-and-the-memory-limit).
+Everything else is linear in sequence length. Alignment time is linear in
+cells, so quadratic in sequence length. A few hundred residues a side is
+comfortable; a chromosome is out of scope. Memory and the `maxCells` guard are
+in [Comparison](compare.md#performance-and-the-memory-limit).
 
 The DP matrix is a flat `list of int` indexed `i * width + j`, and substitution
 scores for the two sequences are precomputed into a map keyed by the two bytes,
@@ -179,8 +147,7 @@ answer, half the memory.
 Every failure is `Error{kind: "bioinformatics"}`, raised before any work is
 done, with a message naming the offending character and position where there
 is one, except a reached cap below, which is the generic
-`Error{kind: "limit"}` every library uses for it (since 0.4.0; until then the
-caps were `"bioinformatics"` too). Invalid caller input, such as a window
+`Error{kind: "limit"}` every library uses for it. Invalid caller input, such as a window
 longer than the sequence, keeps the deck's kind. The deck does no I/O, so no
 transport or decoder kind reaches the caller.
 
@@ -191,14 +158,10 @@ The input is treated as untrusted text; every bound is on memory or time.
 - `MAX_RECORDS` (1 000 000) caps FASTA and FASTQ parsing: a file of bare
   `>` lines expands about a hundredfold into records.
 - `AlignOptions.maxCells`, by default `DEFAULT_MAX_ALIGNMENT_CELLS`
-  (1 000 000), bounds an alignment's DP matrix. At about 1.1 KB a cell on
-  0.27.0 memory binds before time: 1000 x 1000 takes 1135 MB, 2000 x 2000 is
-  an out-of-memory kill. On 0.28.0 a cell takes about 0.2 KB (1000 x 1000
-  221 MB, 2000 x 2000 636 MB in 7 s), so a 2 000 000 default becomes
-  reasonable once the floor is 0.28.0.
+  (2 000 000), bounds an alignment's DP matrix. Every cell is a boxed
+  interpreter value, so memory binds before time.
 - `MAX_EDIT_DISTANCE_CELLS` (2 500 000) bounds `editDistance`, whose memory is
-  linear, so time is what binds: 1500 x 1500 takes 5.5 s on 0.27.0, 3.0 s on
-  0.28.0.
+  linear, so time is what binds.
 - IUPAC expansion is bounded (1024 concrete sequences) before the
   interpreted fallback takes over.
 
@@ -236,6 +199,8 @@ a caller would; `bench.j` runs in CI.
 
 ## Dependencies on the interpreter
 
-Floor `>=0.27.0` for `jennifer` and `jennifer-tiny`, set by the UTF-8 codecs
-of `encoding.encode` / `decode` and `strings.replicate`. The exact CpG
-thresholds use `decimal` (0.26). No capability.
+Floor `>=0.30.0` for `jennifer` and `jennifer-tiny`, the release the deck is
+tested on. The default `maxCells` needs 0.28.0 or later: before it, a DP cell
+took about five times the memory. The UTF-8 codecs of `encoding.encode` /
+`decode` and `strings.replicate` need 0.27, the exact CpG thresholds `decimal`
+(0.26). No capability.

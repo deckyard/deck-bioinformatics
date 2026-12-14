@@ -159,16 +159,9 @@ than its `start`.
 An exact pattern is one native `binary.indexOf` scan. A degenerate one, in
 `findIupac` and the restriction verbs alike, is expanded into its concrete
 sequences (`CCWGG` is two, `GANTC` four), each scanned natively and the hits
-merged by position; only one expanding past 1024 variants falls back to an
-interpreted scan of about 3 microseconds per position. 67 of the 76 recognition
+merged by position; only one expanding past 1024 variants falls back to a
+much slower interpreted scan, position by position. 67 of the 76 recognition
 sequences are exact.
-
-| on a 200 kb random sequence | |
-| - | - |
-| `enzymesCutting` over the whole table | ~7 ms |
-| `restrictionSites` for `EcoRII` (`CCWGG`, 371 sites) | ~20 ms |
-| `restrictionDigest` with every enzyme (about 10 000 sites) | ~0.4 s |
-| `orfs`, `minAa` 100 | ~1.9 s |
 
 Clean uppercase input passes validation in one native match; input that needs
 normalising (case, whitespace) costs an interpreted pass. `restrictionSites`

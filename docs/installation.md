@@ -41,13 +41,13 @@ The examples in this repository import `../src/bioinformatics.j` the same way.
 
 | | |
 | - | - |
-| Jennifer | `>=0.27.0` |
+| Jennifer | `>=0.30.0` |
 | Deck dependencies | none |
 | Capabilities | none (no `net`, `exec` or filesystem) |
 | Builds | `jennifer` and `jennifer-tiny`, both listed in `[engines]` |
 
-The floor comes from the UTF-8 codecs of `encoding.encode` / `decode` and
-`strings.replicate` (0.27). `cpgIslands` uses `decimal` (0.26) to compare its
+The floor is the release the deck is tested on; the default alignment limit
+needs 0.28.0's smaller DP cells. `cpgIslands` uses `decimal` to compare its
 thresholds exactly. The deck also uses `math`, `strings`, `maps`, `lists`,
 `regex`, `convert`, `binary` and `io`.
 
