@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.30.0
+# pragma-jennifer-version: >=0.31.0
 
 # bioinformatics - formats: FASTA and FASTQ, over strings.
 # Spliced into bioinformatics.j via include - not a standalone module.
@@ -162,8 +162,8 @@ func splitHeader(header as string, marker as string) {
  *
  * Accepts wrapped sequence lines, blank lines between records, CRLF line endings
  * and a description after the id. Spaces and tabs inside sequence lines are
- * dropped, and lines starting with `;` (comments) are skipped. Only structure is checked: residues are not validated against an
- * alphabet, and case is preserved (lowercase is soft-masking).
+ * dropped, and lines starting with `;` (comments) are skipped. Only structure is checked: residues
+ * are not validated against an alphabet, and case is preserved (lowercase is soft-masking).
  *
  * A header with no sequence lines gives an empty `sequence`, not an error. At
  * most `MAX_RECORDS` records are built.

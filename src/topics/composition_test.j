@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.30.0
+# pragma-jennifer-version: >=0.31.0
 
 # bioinformatics - white-box tests for the composition topic.
 # Spliced into bioinformatics_test.j via include - run with:
@@ -258,7 +258,8 @@ func testMeltingTempRisesWithSaltAndConcentration() {
     def base as float init meltingTempNnWith("ATGCATGCATGCATGCATGC", 250.0, 50.0);
     # salt screens the backbone's charge, stabilising the duplex
     testing.assertTrue(meltingTempNnWith("ATGCATGCATGCATGCATGC", 250.0, 100.0) > $base);
-    testing.assertTrue(close(meltingTempNnWith("ATGCATGCATGCATGCATGC", 250.0, 100.0), 61.051, 0.05));
+    testing.assertTrue(
+        close(meltingTempNnWith("ATGCATGCATGCATGCATGC", 250.0, 100.0), 61.051, 0.05));
     # more strands means more annealing
     testing.assertTrue(meltingTempNnWith("ATGCATGCATGCATGCATGC", 1000.0, 50.0) > $base);
 }

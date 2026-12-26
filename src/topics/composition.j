@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.30.0
+# pragma-jennifer-version: >=0.31.0
 
 # bioinformatics - composition: what a sequence is made of, and what that implies.
 # Spliced into bioinformatics.j via include - not a standalone module.
@@ -423,7 +423,8 @@ func requireUnambiguousDna(s as string) {
     def buf as bytes init encoding.encode("utf-8", $s);
     for (def i as int init 0; $i < len($buf); $i = $i + 1) {
         def code as int init $buf[$i];
-        if ($code == 32 or $code == 9 or $code == 10 or $code == 13 or ($code >= 48 and $code <= 57)) {
+        if ($code == 32 or $code == 9 or $code == 10 or $code == 13 or
+            ($code >= 48 and $code <= 57)) {
             continue;
         }
         if ($code >= 97 and $code <= 122) {
