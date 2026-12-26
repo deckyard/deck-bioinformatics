@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.30.0
+# pragma-jennifer-version: >=0.31.0
 
 # bioinformatics - white-box tests for the compare topic.
 # Spliced into bioinformatics_test.j via include - run with:
@@ -384,12 +384,32 @@ func alignTooBig() {
 }
 
 func testAlignmentLimitIsRaisable() {
-    # a caller who has the memory and means it can lift the ceiling
+    # a caller who has the memory and means it can lift the ceiling, with
+    # math.MAX_INT as for every cap
     def opts as AlignOptions init dnaOptions();
     testing.assertEqual($opts.maxCells, DEFAULT_MAX_ALIGNMENT_CELLS);
-    $opts.maxCells = 0;
+    $opts.maxCells = math.MAX_INT;
     def al as Alignment init alignGlobal(randomDna(60), randomDna(60), $opts);
     testing.assertTrue($al.length >= 60);
+    requireAlignable(5000, 5000, math.MAX_INT);
+}
+
+func testAlignmentLimitZeroIsTheDefault() {
+    # 0 is the default, never "no limit": a zero-valued AlignOptions keeps the
+    # memory guard
+    requireAlignable(1413, 1413, 0);
+    testing.assertThrowsArgs("requireAlignable", [1414, 1414, 0], "limit");
+    testing.assertThrowsArgs("requireAlignable", [2000, 2000, 0], "limit");
+    def opts as AlignOptions;
+    testing.assertThrowsArgs("alignGlobalWith", [2000, $opts], "limit");
+}
+
+func testAlignmentLimitNegativeRefused() {
+    testing.assertThrowsArgs("requireAlignable", [1, 1, -1], "bioinformatics");
+}
+
+func alignGlobalWith(n as int, opts as AlignOptions) {
+    alignGlobal(randomDna($n), randomDna($n), $opts);
 }
 
 func testAlignmentLimitCountsCellsNotLength() {

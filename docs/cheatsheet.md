@@ -131,10 +131,10 @@ suffix makes a default explicit.
 | `orfs(nt, minAa)` | `list of Orf` | six frames, standard code |
 | `orfsWith(nt, minAa, tableId)` | `list of Orf` | NCBI table id |
 | `cpgIslands(s, window, minGc, minObsExp)` | `list of Region` | classic: 200, 50.0, 0.6; exact thresholds |
-| `restrictionSites(s, names)` | `list of Site` | ordered by cut, then enzyme; repeated names once |
-| `enzymesCutting(s)` | `list of string` | enzymes with a site |
-| `nonCutters(s)` | `list of string` | enzymes without one |
-| `restrictionDigest(s, names, circular)` | `list of Fragment` | cuts at `cutTop` |
+| `restrictionSites(s, names, opts?)` | `list of Site` | ordered by cut, then enzyme; repeated names once; with `circular`, also across the origin |
+| `enzymesCutting(s, opts?)` | `list of string` | enzymes with a site |
+| `nonCutters(s, opts?)` | `list of string` | enzymes without one |
+| `restrictionDigest(s, names, circular)` | `list of Fragment` | cuts at `cutTop`; circular, also at a site spanning the origin |
 
 ### `Match`
 
@@ -169,13 +169,21 @@ suffix makes a default explicit.
 | `gc as float` | GC percentage |
 | `obsExp as float` | observed over expected CpG |
 
+### `SearchOptions`
+
+The optional last argument of `restrictionSites`, `enzymesCutting` and `nonCutters`.
+
+| Field | Meaning |
+| - | - |
+| `circular as bool` | a closed circle: sites spanning the origin count; default false |
+
 ### `Site`
 
 | Field | Meaning |
 | - | - |
 | `enzyme as string` | enzyme name |
 | `start as int` | first base of the recognition site |
-| `end as int` | one past the site |
+| `end as int` | one past the site; not greater than `start` for one spanning a circular origin |
 | `cut as int` | top-strand cut offset |
 | `site as string` | concrete sequence found |
 | `strand as int` | +1, or -1 if found only on the reverse strand |
@@ -281,7 +289,7 @@ suffix makes a default explicit.
 | `mismatchScore as int` | differing residues, when `matrix` is empty |
 | `gapScore as int` | per gap position |
 | `matrix as map of string to int` | substitution matrix, or empty |
-| `maxCells as int` | DP matrix limit; 0 for none |
+| `maxCells as int` | DP matrix limit; 0 for the default, `math.MAX_INT` for none |
 
 ### `Alignment`
 

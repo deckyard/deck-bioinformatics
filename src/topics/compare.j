@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.30.0
+# pragma-jennifer-version: >=0.31.0
 
 # bioinformatics - compare: pairwise alignment and distance.
 # Spliced into bioinformatics.j via include - not a standalone module.
@@ -38,7 +38,8 @@ export def const DEFAULT_MAX_ALIGNMENT_CELLS as int init 2000000;
  *        `BLOSUM62`; when non-empty it replaces `matchScore` and
  *        `mismatchScore` entirely
  * @field maxCells {int} largest DP matrix to build, `(len(a) + 1) * (len(b) + 1)`
- *        cells; 0 or less removes the limit (about 0.2 KB a cell)
+ *        cells (about 0.2 KB a cell); 0 means `DEFAULT_MAX_ALIGNMENT_CELLS`,
+ *        `math.MAX_INT` removes the limit, a negative value is refused
  */
 export def struct AlignOptions {
     matchScore as int,
@@ -270,28 +271,38 @@ func align(a as string, b as string, opts as AlignOptions, local as bool) {
  * a caller fall back - to a local alignment on a windowed region, or to a
  * distance instead.
  *
- * Passing 0 removes the ceiling entirely. That is deliberate - a caller who has
- * the memory and means it should not be overruled by the library - but it is
- * the one way to make this deck exhaust the host's memory, and two sequences of
+ * Passing `math.MAX_INT` removes the ceiling entirely. That is deliberate - a
+ * caller who has the memory and means it should not be overruled by the library
+ * - but it is the one way to make this deck exhaust the host's memory, and two sequences of
  * five thousand residues would need about 5 GB.
  * Remove the limit only for inputs whose size you already know.
  *
  * @param n {int} length of the first sequence
  * @param m {int} length of the second
- * @param maxCells {int} the ceiling, or 0 for none
- * @throws {Error} kind "limit" when the matrix would be too large
+ * @param maxCells {int} the ceiling: 0 for `DEFAULT_MAX_ALIGNMENT_CELLS`,
+ *        `math.MAX_INT` for none
+ * @throws {Error} kind "bioinformatics" for a negative maxCells; kind "limit"
+ *         when the matrix would be too large
  * @internal
  */
 func requireAlignable(n as int, m as int, maxCells as int) {
-    if ($maxCells <= 0) {
+    if ($maxCells < 0) {
+        raiseError("AlignOptions.maxCells must be 0 (the default), a positive limit, or " +
+            "math.MAX_INT (no limit), got " + convert.toString($maxCells));
+    }
+    if ($maxCells == math.MAX_INT) {
         return;
     }
+    def limit as int init $maxCells;
+    if ($limit == 0) {
+        $limit = DEFAULT_MAX_ALIGNMENT_CELLS;
+    }
     def cells as int init ($n + 1) * ($m + 1);
-    if ($cells > $maxCells) {
+    if ($cells > $limit) {
         raiseLimit("aligning " + convert.toString($n) + " against " + convert.toString($m) +
             " residues needs " + convert.toString($cells) + " matrix cells, over the limit of " +
-            convert.toString($maxCells) +
-            " (roughly a kilobyte each, so this would exhaust memory)" +
+            convert.toString($limit) +
+            " (about 0.2 KB each)" +
             " - raise AlignOptions.maxCells, or align a smaller region");
     }
 }
@@ -574,7 +585,8 @@ export func formatAlignment(al as Alignment, width as int) as string {
     def rowB as bytes init encoding.encode("utf-8", $al.b);
     def rowM as bytes init encoding.encode("utf-8", $al.markup);
     if (len($rowA) != $al.length or len($rowB) != $al.length or len($rowM) != $al.length) {
-        raiseError("the alignment rows hold non-ASCII characters; residues, gaps and markup are ASCII");
+        raiseError("the alignment rows hold non-ASCII characters; residues, gaps and markup are " +
+            "ASCII");
     }
     def lines as list of string;
     def posA as int init $al.startA + 1;
@@ -635,7 +647,8 @@ export func hammingDistance(a as string, b as string) as int {
     def right as string init requireSequence($b);
     if (len($left) != len($right)) {
         raiseError("Hamming distance needs equal lengths, got " + convert.toString(len($left)) +
-            " and " + convert.toString(len($right)) + " (use editDistance when the lengths differ)");
+            " and " + convert.toString(len($right)) +
+            " (use editDistance when the lengths differ)");
     }
     def ax as bytes init encoding.encode("utf-8", $left);
     def bx as bytes init encoding.encode("utf-8", $right);

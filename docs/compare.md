@@ -136,5 +136,8 @@ def opts as bioseq.AlignOptions init bioseq.dnaOptions();
 $opts.maxCells = 4000000;
 ```
 
-`0` removes the limit. `jennifer run examples/bench.j` times alignment on your
+`0` is the default (a zero-valued `AlignOptions` keeps the limit),
+`math.MAX_INT` removes it, and a negative value is refused with kind
+`"bioinformatics"`. Up to 0.6.0, `0` removed the limit.
+`jennifer run examples/bench.j` times alignment on your
 machine; see [Design notes](design.md#alignment-is-the-one-quadratic-surface).

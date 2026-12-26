@@ -63,6 +63,11 @@ Not included:
   `math.randSeed` makes a run reproducible.
 - **`BLOSUM62` stores one order per pair** (300 entries); an uncovered pair
   scores as the `XX` entry.
+- **A circular digest cuts across the origin.** `restrictionDigest` searches the
+  sequence with its start repeated after its end, one base short of the site, so
+  a site through the origin is found once. The site listings
+  (`restrictionSites`, `enzymesCutting`, `nonCutters`) do the same with
+  `SearchOptions.circular`.
 - **`translate` drops** a trailing one or two bases rather than raising.
 
 ### Generated data, hand-written API
@@ -158,7 +163,8 @@ The input is treated as untrusted text; every bound is on memory or time.
 - `MAX_RECORDS` (1 000 000) caps FASTA and FASTQ parsing: a file of bare
   `>` lines expands about a hundredfold into records.
 - `AlignOptions.maxCells`, by default `DEFAULT_MAX_ALIGNMENT_CELLS`
-  (2 000 000), bounds an alignment's DP matrix. Every cell is a boxed
+  (2 000 000), bounds an alignment's DP matrix. As for every cap, `0` means
+  the default and `math.MAX_INT` none, so a forgotten zero cannot lift it. Every cell is a boxed
   interpreter value, so memory binds before time.
 - `MAX_EDIT_DISTANCE_CELLS` (2 500 000) bounds `editDistance`, whose memory is
   linear, so time is what binds.
@@ -183,7 +189,8 @@ distinguish three kinds of check:
 - **Property checks**, invariants independent of parameters: charge falls
   monotonically with pH; Tm rises with GC, length and salt; each residue's
   synonymous codon fractions sum to 1.0; a digest's fragments reassemble to the
-  original; an alignment's rows are the inputs with gaps added.
+  original, and a circular one does not depend on where the sequence was
+  opened; an alignment's rows are the inputs with gaps added.
 
 The generated tables are also checked independently of their generators: the
 tests restate the genetic-code differences and re-derive enzyme overhangs and
@@ -199,7 +206,7 @@ a caller would; `bench.j` runs in CI.
 
 ## Dependencies on the interpreter
 
-Floor `>=0.30.0` for `jennifer` and `jennifer-tiny`, the release the deck is
+Floor `>=0.31.0` for `jennifer` and `jennifer-tiny`, the release the deck is
 tested on. The default `maxCells` needs 0.28.0 or later: before it, a DP cell
 took about five times the memory. The UTF-8 codecs of `encoding.encode` /
 `decode` and `strings.replicate` need 0.27, the exact CpG thresholds `decimal`
