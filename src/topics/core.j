@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.30.0
+# pragma-jennifer-version: >=0.31.0
 
 # bioinformatics - core: alphabets, validation, and the byte-loop conventions every
 # other topic is built on. Spliced into bioinformatics.j via include - not a standalone
