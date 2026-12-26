@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.30.0
+# pragma-jennifer-version: >=0.31.0
 
 # bioinformatics - white-box tests for the search topic.
 # Spliced into bioinformatics_test.j via include - run with:
@@ -14,7 +14,8 @@
 
 # The synthetic polylinker from testdata/sequences.fasta, carrying one site each
 # for EcoRI, KpnI, BamHI, HindIII, PstI and ApaI, between two fillers.
-def const POLYLINKER as string init 'TTAGCTAACGCTAGCTAAGGCATTACGATCGGATTACCGTAACGGAATTCGGTACCGGATCCAAGCTTCTGCAGGGGCCCCCATTAGGCATAGCATTAGCGGATCAATTGCCATAGGCATTACC';
+def const POLYLINKER as string init 'TTAGCTAACGCTAGCTAAGGCATTACGATCGGATTACCGTAACGG' +
+    'AATTCGGTACCGGATCCAAGCTTCTGCAGGGGCCCCCATTAGGCATAGCATTAGCGGATCAATTGCCATAGGCATTACC';
 
 # ------------------------------------------------------------------ exact find
 
@@ -255,6 +256,15 @@ func testOrfStartCodonsFollowTheTable() {
     testing.assertTrue(lists.contains(startCodons(11), "GTG"));
 }
 
+func testOrfEndsAtAnAmbiguousStop() {
+    # TAR is TAA or TAG, a stop either way, as translate reads it; TAN is not
+    def found as list of Orf init orfs("ATGGCCTARGCCTAA", 1);
+    testing.assertEqual($found[0].protein, "MA");
+    testing.assertEqual($found[0].end, 9);
+    testing.assertTrue($found[0].stopped);
+    testing.assertEqual(orfs("ATGGCCTANGCCTAA", 1)[0].protein, "MAXA");
+}
+
 func testOrfRejectsBadInput() {
     testing.assertThrows("orfNegativeMin", "bioinformatics");
     testing.assertThrows("orfUnknownTable", "bioinformatics");
@@ -453,6 +463,81 @@ func testCircularSingleCutLinearises() {
     testing.assertEqual($pieces[0].length, len(POLYLINKER));
 }
 
+func testCircularDigestCutsAtTheOrigin() {
+    # MboI cuts before its site, ^GATC, here at 0 and at 10
+    def pieces as list of Fragment init restrictionDigest("GATCAAAAAAGATCAAAAAAAA", ["MboI"], true);
+    testing.assertEqual(len($pieces), 2);
+    testing.assertEqual($pieces[0].sequence, "GATCAAAAAA");
+    testing.assertEqual($pieces[1].sequence, "GATCAAAAAAAA");
+    testing.assertEqual($pieces[1].end, 0);
+    # on a linear sequence there is nothing before the first base to cut off
+    testing.assertEqual(len(restrictionDigest("GATCAAAAAAGATCAAAAAAAA", ["MboI"], false)), 2);
+}
+
+/**
+ * The fragment sequences of a circular digest, sorted.
+ */
+func circularPieces(s as string, names as list of string) {
+    def out as list of string;
+    def total as int init 0;
+    for (def f in restrictionDigest($s, $names, true)) {
+        $out[] = $f.sequence;
+        $total = $total + $f.length;
+        testing.assertEqual($f.length, len($f.sequence));
+    }
+    testing.assertEqual($total, len($s));
+    return lists.sort($out);
+}
+
+func testCircularDigestFindsASiteAcrossTheOrigin() {
+    # GAATTC opened inside the site: TTC at the start, GAA at the end
+    def pieces as list of Fragment init restrictionDigest("TTCAAAAGAATTCAAAAGAA", ["EcoRI"], true);
+    testing.assertEqual(len($pieces), 2);
+    testing.assertEqual($pieces[0].sequence, "AATTCAAAAG");
+    testing.assertEqual($pieces[1].sequence, "AATTCAAAAG");
+    testing.assertEqual([$pieces[0].start, $pieces[0].end], [8, 18]);
+    testing.assertEqual([$pieces[1].start, $pieces[1].end], [18, 8]);
+}
+
+func testCircularDigestDoesNotDependOnTheOrigin() {
+    # opened at every base: blunt, 5' and 3' cuts, a
+    # degenerate site and enzymes sharing a site
+    def plasmid as string init "AAGAATTCGGGCCCTTGATCCAGGTTCTGCAGTTCCCGGGA";
+    def names as list of string init ["EcoRI", "ApaI", "MboI", "EcoRII", "PstI", "SmaI", "XmaI"];
+    def want as list of string init circularPieces($plasmid, $names);
+    testing.assertEqual(len($want), 7);
+    for (def k in 1..len($plasmid)) {
+        testing.assertEqual(circularPieces($plasmid[$k..] + $plasmid[..$k], $names), $want);
+    }
+}
+
+func testCircularDigestOfAShortCircle() {
+    # a site as long as the circle fits once, whatever base it is opened at
+    testing.assertEqual(circularPieces("GAATTC", ["EcoRI"]), ["AATTCG"]);
+    testing.assertEqual(circularPieces("TTCGAA", ["EcoRI"]), ["AATTCG"]);
+    # a longer one does not, though repeating the circle would spell it
+    testing.assertEqual(circularPieces("AT", ["EcoRV", "SwaI"]), ["AT"]);
+    testing.assertEqual(circularPieces("C", ["HaeIII"]), ["C"]);
+}
+
+func testCircularSitesOnBothStrands() {
+    # hand-built, GACGCA cut G^ACG_CA; read on the other strand as TGCGTC
+    def e as Enzyme init Enzyme{
+        name: "Test",
+        site: "GACGCA",
+        cutTop: 1,
+        cutBottom: 4,
+        overhang: "5'",
+        overhangLength: 3
+    };
+    def forward as list of Site init circularSites("GCAAAAAGAC", $e);
+    testing.assertEqual(len($forward), 1);
+    testing.assertEqual([$forward[0].start, $forward[0].cut, $forward[0].strand], [7, 8, 1]);
+    def back as list of Site init circularSites("GTCAAAATGC", $e);
+    testing.assertEqual(len($back), 1);
+    testing.assertEqual([$back[0].start, $back[0].cut, $back[0].strand], [7, 9, -1]);
+}
+
 func testDigestFragmentsSliceBack() {
     for (def f in restrictionDigest(POLYLINKER, ["EcoRI", "PstI"], false)) {
         testing.assertEqual(POLYLINKER[$f.start..$f.end], $f.sequence);
@@ -644,4 +729,48 @@ func testKeyedSortAgreesWithMergeSort() {
         testing.assertEqual($keyed[$i].enzyme, $merged[$i].enzyme);
         testing.assertEqual($keyed[$i].start, $merged[$i].start);
     }
+}
+
+def const CIRCLE as SearchOptions init SearchOptions{circular: true};
+
+func testCircularSearchFindsSitesAcrossTheOrigin() {
+    # GAATTC opened after GAA
+    def plasmid as string init "TTCAAAAAAAGAA";
+    testing.assertEqual(restrictionSites($plasmid, ["EcoRI"]), []);
+    def sites as list of Site init restrictionSites($plasmid, ["EcoRI"], CIRCLE);
+    testing.assertEqual(len($sites), 1);
+    testing.assertEqual([$sites[0].start, $sites[0].end, $sites[0].cut], [10, 3, 11]);
+    testing.assertEqual($sites[0].site, "GAATTC");
+    testing.assertFalse(lists.contains(enzymesCutting($plasmid), "EcoRI"));
+    testing.assertTrue(lists.contains(enzymesCutting($plasmid, CIRCLE), "EcoRI"));
+    testing.assertTrue(lists.contains(nonCutters($plasmid), "EcoRI"));
+    testing.assertFalse(lists.contains(nonCutters($plasmid, CIRCLE), "EcoRI"));
+}
+
+func testCircularSearchDoesNotDependOnTheOrigin() {
+    # however the circle is opened: the same enzymes, and one site per cut of
+    # the digest (these enzymes cut at different places)
+    def plasmid as string init "AAGAATTCGGGCCCTTGATCCAGGTTCTGCAGTTCCCGGGA";
+    def want as list of string init enzymesCutting($plasmid, CIRCLE);
+    def names as list of string init ["EcoRI", "ApaI", "MboI", "EcoRII", "PstI", "SmaI", "XmaI"];
+    for (def k in 1..len($plasmid)) {
+        def turned as string init $plasmid[$k..] + $plasmid[..$k];
+        testing.assertEqual(enzymesCutting($turned, CIRCLE), $want);
+        def cuts as list of int init [];
+        for (def site in restrictionSites($turned, $names, CIRCLE)) {
+            $cuts[] = $site.cut;
+        }
+        def starts as list of int init [];
+        for (def f in restrictionDigest($turned, $names, true)) {
+            $starts[] = $f.start;
+        }
+        testing.assertEqual($cuts, lists.sort($starts));
+    }
+}
+
+func testCircularSearchOfAShortCircle() {
+    # EcoRV (GATATC) does not fit on two bases, though repeating them spells more
+    testing.assertEqual(restrictionSites("AT", ["EcoRV"], CIRCLE), []);
+    testing.assertFalse(lists.contains(enzymesCutting("AT", CIRCLE), "EcoRV"));
+    testing.assertTrue(lists.contains(enzymesCutting("TTCGAA", CIRCLE), "EcoRI"));
 }

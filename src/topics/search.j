@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.30.0
+# pragma-jennifer-version: >=0.31.0
 
 # bioinformatics - search: finding things inside a sequence.
 # Spliced into bioinformatics.j via include - not a standalone module.
@@ -289,7 +289,8 @@ export func findFuzzy(s as string, pattern as string, maxMismatches as int) as l
     def needle as string init requireSequence($pattern);
     requireFits($subject, $needle);
     if ($maxMismatches < 0) {
-        raiseError("mismatch tolerance cannot be negative, got " + convert.toString($maxMismatches));
+        raiseError("mismatch tolerance cannot be negative, got " +
+            convert.toString($maxMismatches));
     }
     def hay as bytes init encoding.encode("utf-8", $subject);
     def pin as bytes init encoding.encode("utf-8", $needle);
@@ -400,7 +401,8 @@ export func orfs(nt as string, minAa as int) as list of Orf {
  * but has seven starts instead of three.
  *
  * Within a frame, an ORF begins at the first start codon and runs to the first
- * in-frame stop; the next begins at the next start after that stop. ORFs never
+ * in-frame stop (an ambiguous codon that can only be a stop, such as `TAR`,
+ * included); the next begins at the next start after that stop. ORFs never
  * overlap within a frame, and nested start codons are not reported separately.
  *
  * @param nt {string} a DNA or RNA sequence
@@ -464,6 +466,9 @@ func collectOrfs(
     def strandBytes as bytes init encoding.encode("utf-8", $strandSequence);
     def n as int init len($strandBytes);
     def openAt as int init -1;
+    # each codon met, and whether it is a stop: resolving an ambiguous one is
+    # slow, and a run of N repeats it
+    def stops as map of string to bool;
     def i as int init $offset - 1;
     while ($i + 3 <= $n) {
         # cut the codon from the byte buffer: a string slice is rune-indexed and
@@ -477,7 +482,13 @@ func collectOrfs(
             if (maps.has($startSet, $codon)) {
                 $openAt = $i;
             }
-        } elseif (maps.has($table, $codon) and $table[$codon] == "*") {
+            $i = $i + 3;
+            continue;
+        }
+        if (not maps.has($stops, $codon)) {
+            $stops[$codon] = isStop($codon, $table);
+        }
+        if ($stops[$codon]) {
             for (def o in recordOrf($strandBytes, $openAt, $i + 3, $frame, $table, $minAa, true)) {
                 $out[] = $o;
             }
@@ -494,6 +505,22 @@ func collectOrfs(
         }
     }
     return $out;
+}
+
+/**
+ * Does `translate` read this codon as a stop? An ambiguous one does when every
+ * codon it admits is a stop (`TAR`, `TRA`).
+ *
+ * @param codon {string} a three-character codon, DNA-spelled
+ * @param table {map of string to string} the genetic code
+ * @return {bool} true for a stop
+ * @internal
+ */
+func isStop(codon as string, table as map of string to string) {
+    if (maps.has($table, $codon)) {
+        return $table[$codon] == "*";
+    }
+    return resolveAmbiguous($codon, $table) == "*";
 }
 
 /**
@@ -881,37 +908,116 @@ export def struct Site {
 };
 
 /**
+ * How `restrictionSites`, `enzymesCutting` and `nonCutters` read a sequence.
+ *
+ * @field circular {bool} true for a closed circle, such as a plasmid; false (the
+ *        default) for a linear molecule
+ */
+export def struct SearchOptions {
+    circular as bool
+};
+
+/**
  * Find where the named enzymes cut a sequence.
  *
  * Every recognition sequence in the table is palindromic, so one forward scan
  * finds every site. A non-palindromic site would also be searched on the reverse
- * strand and reported with `strand: -1`. The sequence is treated as linear: a
- * site spanning the origin of a circular sequence is not found. A name given
- * more than once (in any case) is searched once.
+ * strand and reported with `strand: -1`. With `opts.circular` a site spanning the
+ * origin is listed too: its `end` is not greater than its `start`, and `cut`
+ * is always an offset into the sequence. A name given more than once (in any
+ * case) is searched once.
  *
  * @param s {string} a DNA sequence
  * @param names {list of string} enzyme names, any case
+ * @param opts? {SearchOptions} `circular` for a closed circle; left out, linear
  * @return {list of Site} every site, ordered by `cut`, then enzyme name
  * @throws {Error} kind "bioinformatics" when the sequence is empty or not DNA, or an
  *         enzyme is not in the table
- * @example bioseq.restrictionSites($plasmid, ["EcoRI", "BamHI"])
+ * @example
+ *   def o as bioseq.SearchOptions init bioseq.SearchOptions{circular: true};
+ *   bioseq.restrictionSites($plasmid, ["EcoRI", "BamHI"], $o)
  */
-export func restrictionSites(s as string, names as list of string) as list of Site {
+export func restrictionSites(
+    s as string,
+    names as list of string,
+    opts? as SearchOptions) as list of Site {
     def clean as string init requireDna($s);
     def found as list of Site;
-    def asked as map of string to bool;
-    def hay as bytes init encoding.encode("utf-8", $clean);
-    for (def name in $names) {
-        def e as Enzyme init enzyme($name);
-        if (maps.has($asked, $e.name)) {
-            continue;
+    if ($opts.circular) {
+        for (def e in namedEnzymes($names)) {
+            for (def site in circularSites($clean, $e)) {
+                $found[] = wrapSite($site, len($clean));
+            }
         }
-        $asked[$e.name] = true;
+        return sortSites($found);
+    }
+    def hay as bytes init encoding.encode("utf-8", $clean);
+    for (def e in namedEnzymes($names)) {
         for (def site in enzymeSites($hay, $e)) {
             $found[] = $site;
         }
     }
     return sortSites($found);
+}
+
+/**
+ * The enzymes of a list of names, each once.
+ *
+ * @param names {list of string} enzyme names, any case
+ * @return {list of Enzyme} the enzymes, in the order first named
+ * @throws {Error} kind "bioinformatics" when a name is not in the table
+ * @internal
+ */
+func namedEnzymes(names as list of string) {
+    def out as list of Enzyme;
+    def asked as map of string to bool;
+    for (def name in $names) {
+        def e as Enzyme init enzyme($name);
+        if (not maps.has($asked, $e.name)) {
+            $asked[$e.name] = true;
+            $out[] = $e;
+        }
+    }
+    return $out;
+}
+
+/**
+ * Every site of one enzyme on a circular sequence, those spanning the origin
+ * included, unordered.
+ *
+ * The start of the sequence is repeated after its end, one base short of the
+ * site, so each site is found once, at the offset it starts at. A site longer
+ * than the circle does not fit on it.
+ *
+ * @param clean {string} a validated DNA sequence
+ * @param e {Enzyme} the enzyme
+ * @return {list of Site} the sites; `end` and `cut` are past the sequence's
+ *         length for a site that runs through the origin
+ * @internal
+ */
+func circularSites(clean as string, e as Enzyme) {
+    if (len($e.site) > len($clean)) {
+        def none as list of Site;
+        return $none;
+    }
+    return enzymeSites(encoding.encode("utf-8", $clean + $clean[..len($e.site) - 1]), $e);
+}
+
+/**
+ * A site of `circularSites` with its offsets inside the sequence.
+ *
+ * @param site {Site} the site
+ * @param n {int} the length of the circle
+ * @return {Site} the site; `end` stays `n` for one that ends at the origin
+ * @internal
+ */
+func wrapSite(site as Site, n as int) {
+    def out as Site init $site;
+    if ($out.end > $n) {
+        $out.end = $out.end - $n;
+    }
+    $out.cut = $out.cut % $n;
+    return $out;
 }
 
 /**
@@ -1105,12 +1211,18 @@ func sitePrecedes(a as Site, b as Site) {
  * site of each enzyme.
  *
  * @param s {string} a DNA sequence
+ * @param opts? {SearchOptions} `circular` counts a site spanning the origin; left out, linear
  * @return {list of string} enzyme names, alphabetical
  * @throws {Error} kind "bioinformatics" when the sequence is empty or not DNA
  */
-export func enzymesCutting(s as string) as list of string {
+export func enzymesCutting(s as string, opts? as SearchOptions) as list of string {
     def clean as string init requireDna($s);
-    def buf as bytes init encoding.encode("utf-8", $clean);
+    def text as string init $clean;
+    if ($opts.circular) {
+        # the start again after the end, as far as the longest site reaches
+        $text = $clean + $clean[..math.min(longestSite() - 1, len($clean))];
+    }
+    def buf as bytes init encoding.encode("utf-8", $text);
     def out as list of string;
     for (def e in enzymes()) {
         if (len($e.site) > len($clean)) {
@@ -1130,6 +1242,20 @@ export func enzymesCutting(s as string) as list of string {
         }
     }
     return $out;
+}
+
+/**
+ * The length of the longest recognition sequence in the table.
+ *
+ * @return {int} the length
+ * @internal
+ */
+func longestSite() {
+    def most as int init 1;
+    for (def e in enzymes()) {
+        $most = math.max($most, len($e.site));
+    }
+    return $most;
 }
 
 /**
@@ -1268,12 +1394,13 @@ func anchorByte(expansion as bytes) {
  * `enzymesCutting`.
  *
  * @param s {string} a DNA sequence
+ * @param opts? {SearchOptions} `circular` counts a site spanning the origin; left out, linear
  * @return {list of string} enzyme names, alphabetical
  * @throws {Error} kind "bioinformatics" when the sequence is empty or not DNA
  */
-export func nonCutters(s as string) as list of string {
+export func nonCutters(s as string, opts? as SearchOptions) as list of string {
     def cutting as map of string to bool;
-    for (def name in enzymesCutting($s)) {
+    for (def name in enzymesCutting($s, $opts)) {
         $cutting[$name] = true;
     }
     def out as list of string;
@@ -1309,9 +1436,10 @@ export def struct Fragment {
  *
  * Cuts are made on the top strand at each enzyme's `cutTop` offset; the bottom
  * strand's stagger is described by `Enzyme.overhang`, not reflected in the
- * lengths. Coinciding cuts count once, and a cut at offset 0 or at the end is
- * ignored. Sites are found as by `restrictionSites`, so on a circular sequence a
- * site spanning the origin is missed.
+ * lengths. Coinciding cuts count once, and a cut at offset 0 or at the end of a
+ * linear sequence is ignored; on a circle it is a cut at offset 0. On a circle
+ * a site spanning the origin is found too, and a site longer than the sequence
+ * is not looked for.
  *
  * Linear: no site gives the whole sequence, n cuts give n + 1 fragments.
  * Circular: no site gives one fragment `0..len`; n cuts give n fragments, the
@@ -1332,16 +1460,27 @@ export func restrictionDigest(
     circular as bool) as list of Fragment {
     def clean as string init requireDna($s);
     def n as int init len($clean);
-    def sites as list of Site init restrictionSites($clean, $names);
+    def sites as list of Site;
+    if ($circular) {
+        for (def e in namedEnzymes($names)) {
+            for (def site in circularSites($clean, $e)) {
+                $sites[] = $site;
+            }
+        }
+    } else {
+        $sites = restrictionSites($clean, $names);
+    }
 
     def cuts as list of int;
     def seen as map of int to bool;
     for (def site in $sites) {
-        if ($site.cut > 0 and $site.cut < $n and not maps.has($seen, $site.cut)) {
-            $seen[$site.cut] = true;
-            $cuts[] = $site.cut;
+        def cut as int init $site.cut % $n;
+        if (($cut > 0 or $circular) and not maps.has($seen, $cut)) {
+            $seen[$cut] = true;
+            $cuts[] = $cut;
         }
     }
+    $cuts = lists.sort($cuts);
 
     def out as list of Fragment;
     if (len($cuts) == 0) {

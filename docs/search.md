@@ -53,7 +53,8 @@ bioseq.orfsWith($dna, 50, 11);   # NCBI table 11, bacterial starts
 
 All six frames are scanned, results in frame order `1, 2, 3, -1, -2, -3`.
 Within a frame an ORF starts at the first start codon and runs to the first
-in-frame stop; the next starts at the next start codon after that stop. ORFs do
+in-frame stop; the next starts at the next start codon after that stop. An
+ambiguous codon that can only be a stop (`TAR`) ends the frame too. ORFs do
 not overlap within a frame and nested starts are not reported separately.
 `minAa` is the shortest protein reported, in residues, stop excluded.
 
@@ -111,7 +112,7 @@ dense core. A sequence shorter than `window` gives an empty list.
 ## Restriction sites
 
 ```jennifer
-bioseq.restrictionSites($plasmid, ["EcoRI", "BamHI", "HindIII"]);
+bioseq.restrictionSites($plasmid, ["EcoRI", "BamHI", "HindIII"], bioseq.SearchOptions{circular: true});
 bioseq.restrictionSites("AAACCAGGTTTCCTGGAAA", ["EcoRII"]);
 # two sites: "CCAGG" at 3 and "CCTGG" at 11
 ```
@@ -120,12 +121,17 @@ Sites are ordered by `cut`, then enzyme name. `site` is the concrete match for a
 degenerate recognition sequence. Names are case-insensitive; a name repeated in
 `names` (in any case) is searched once; an unknown name raises. Every site in the table is palindromic, so one forward scan finds them
 all (a non-palindromic site would be searched on both strands and reported with
-`strand: -1`, its `cut` mirrored as `end - cutBottom`). The sequence is scanned as linear: a site spanning the origin of
-a circular sequence is not found.
+`strand: -1`, its `cut` mirrored as `end - cutBottom`).
+
+`restrictionSites`, `enzymesCutting` and `nonCutters` read the sequence as linear
+unless their optional last argument is a `SearchOptions` with `circular` true. Then a site spanning the
+origin counts, as in a circular [`restrictionDigest`](#digestion): its `end` is
+not greater than its `start`, and its `cut` lies inside the sequence.
 
 ```jennifer
 bioseq.enzymesCutting($insert);   # enzymes with at least one site, alphabetical
 bioseq.nonCutters($insert);       # enzymes with none
+bioseq.nonCutters($plasmid, bioseq.SearchOptions{circular: true});   # none on the circle
 ```
 
 `nonCutters` is the list to pick from when a construct must be cut exactly once
@@ -141,7 +147,10 @@ bioseq.restrictionDigest($plasmid, ["EcoRI", "BamHI"], true);    # circular
 Cuts are on the top strand at each enzyme's `cutTop`, which sets the fragment
 lengths; the bottom-strand stagger is described by
 [`Enzyme.overhang`](enzymes.md#cut-geometry). Coinciding cuts count once; a cut
-at offset 0 or at the end is ignored. Fragments are ordered by `start`.
+at offset 0 or at the end of a linear sequence is ignored, on a circle it counts
+as one at offset 0. On a circle a site spanning the origin is cut too, and the
+fragments do not depend on where the sequence was opened. Fragments are ordered
+by `start`.
 Concatenated in order, linear fragments give back the original sequence;
 circular ones give it rotated to begin at the first cut.
 
