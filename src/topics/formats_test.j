@@ -648,3 +648,28 @@ func testLargeRecordsRoundTrip() {
         toPlain(writeFasta([Record{id: "big", description: "", sequence: $body}])),
         $body);
 }
+
+func testParseFastaRefusesAMisplacedHeaderMark() {
+    for (def text in [">a\nAC\n  >b\nGT\n", ">a\nACGT>b\nGT\n", ">a\nAC\n\t>b\n"]) {
+        testing.assertThrowsArgs("parseFasta", [$text], "bioinformatics");
+    }
+    # inside a header it is text
+    testing.assertEqual(parseFasta(">a x>y\nAC\n")[0].description, "x>y");
+}
+
+func testParsersRefuseBareCarriageReturns() {
+    testing.assertThrowsArgs("parseFasta", [">a\rACGT\r>b\rGG\r"], "bioinformatics");
+    testing.assertThrowsArgs("parseFasta", [">a\nAC\rGT\n"], "bioinformatics");
+    testing.assertThrowsArgs("parseFastq", ["@r\rAC\r+\rII\r"], "bioinformatics");
+    testing.assertThrowsArgs("parseFastq", ["@r x\ry\nAC\n+\nII\n"], "bioinformatics");
+    testing.assertEqual(parseFasta(">a\r\nAC\r\nGT\r\n")[0].sequence, "ACGT");
+    testing.assertEqual(parseFastq("@r\r\nAC\r\n+\r\nII\r\n")[0].quality, "II");
+}
+
+func testQualityOffsetIsOneOfTwo() {
+    def r as Read init Read{id: "r", description: "", sequence: "AC", quality: "II"};
+    for (def offset in [0, 32, 34, -64, math.MIN_INT]) {
+        testing.assertThrowsArgs("qualityScoresWith", [$r, $offset], "bioinformatics");
+        testing.assertThrowsArgs("meanQualityWith", [$r, $offset], "bioinformatics");
+    }
+}

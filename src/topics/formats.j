@@ -95,6 +95,32 @@ func splitLines(text as string) {
 }
 
 /**
+ * The lines of a FASTA or FASTQ file.
+ *
+ * A carriage return inside a line means bare CR line endings (or a damaged
+ * file), which would read as one long header, so it raises.
+ *
+ * @param text {string} the file's contents
+ * @param format {string} "FASTA" or "FASTQ", for the message
+ * @return {list of string} the lines, without their terminators
+ * @throws {Error} kind "bioinformatics" on a CR that is not directly before a LF
+ * @internal
+ */
+func fileLines(text as string, format as string) {
+    def lines as list of string init splitLines($text);
+    if (strings.indexOf($text, "\r") < 0) {
+        return $lines;
+    }
+    for (def i in 0..len($lines)) {
+        if (strings.indexOf($lines[$i], "\r") >= 0) {
+            raiseError($format + " line " + convert.toString($i + 1) + " holds a carriage return" +
+                " that does not end it (convert CR line endings to LF)");
+        }
+    }
+    return $lines;
+}
+
+/**
  * Drop every space and tab from a line, keeping everything else.
  *
  * @param line {string} the line to compact
@@ -162,8 +188,9 @@ func splitHeader(header as string, marker as string) {
  *
  * Accepts wrapped sequence lines, blank lines between records, CRLF line endings
  * and a description after the id. Spaces and tabs inside sequence lines are
- * dropped, and lines starting with `;` (comments) are skipped. Only structure is checked: residues
- * are not validated against an alphabet, and case is preserved (lowercase is soft-masking).
+ * dropped, and lines starting with `;` (comments) are skipped. Only structure is checked: a `>`
+ * that does not start its line raises, other residues are not validated against an alphabet, and
+ * case is preserved (lowercase is soft-masking).
  *
  * A header with no sequence lines gives an empty `sequence`, not an error. At
  * most `MAX_RECORDS` records are built.
@@ -171,8 +198,9 @@ func splitHeader(header as string, marker as string) {
  * @param text {string} the contents of a FASTA file
  * @return {list of Record} the records, in file order
  * @throws {Error} kind "bioinformatics" when there is no record, when data appears
- *         before the first header or when a header carries no id; kind "limit"
- *         past `MAX_RECORDS`
+ *         before the first header, when a header carries no id, on a `>` that does not
+ *         start its line (an indented header, say) or on a CR that is not part of a
+ *         line ending; kind "limit" past `MAX_RECORDS`
  * @example bioseq.parseFasta(">seq1 first\nATGC\n")[0].id == "seq1"
  */
 export func parseFasta(text as string) as list of Record {
@@ -188,7 +216,7 @@ export func parseFasta(text as string) as list of Record {
  * @param text {string} the contents of a FASTA file
  * @param limit {int} the most records to build
  * @return {list of Record} the records, in file order
- * @throws {Error} kind "bioinformatics" as for `parseFasta`, past `limit` records
+ * @throws {Error} kinds as for `parseFasta`, "limit" past `limit` records
  * @internal
  */
 func parseFastaUpTo(text as string, limit as int) {
@@ -197,8 +225,10 @@ func parseFastaUpTo(text as string, limit as int) {
     def description as string init "";
     def pieces as list of string;
     def inRecord as bool init false;
+    def number as int init 0;
 
-    for (def line in splitLines($text)) {
+    for (def line in fileLines($text, "FASTA")) {
+        $number = $number + 1;
         def trimmed as string init strings.trim($line);
         if (len($trimmed) == 0 or strings.startsWith($trimmed, ";")) {
             continue;
@@ -221,6 +251,10 @@ func parseFastaUpTo(text as string, limit as int) {
             if (not $inRecord) {
                 raiseError("FASTA data before the first '>' header line" +
                     " (is this a plain sequence? use toPlain)");
+            }
+            if (strings.indexOf($line, ">") >= 0) {
+                raiseError("FASTA line " + convert.toString($number) +
+                    " holds a '>' that does not start it: " + summarise($line));
             }
             $pieces[] = stripSpace($line);
         }
@@ -417,8 +451,8 @@ export func toPlain(text as string) as string {
  * @return {list of Read} the reads, in file order
  * @throws {Error} kind "bioinformatics" when there is no record, a record does not
  *         start with `@`, lacks its `+` separator, has a quality string of the
- *         wrong length or a quality byte outside 33..126; kind "limit" past
- *         `MAX_RECORDS`
+ *         wrong length or a quality byte outside 33..126, or on a CR that is not
+ *         part of a line ending; kind "limit" past `MAX_RECORDS`
  * @example bioseq.parseFastq("@r1\nATGC\n+\nIIII\n")[0].quality == "IIII"
  */
 export func parseFastq(text as string) as list of Read {
@@ -435,7 +469,7 @@ export func parseFastq(text as string) as list of Read {
  * @internal
  */
 func parseFastqUpTo(text as string, limit as int) {
-    def lines as list of string init splitLines($text);
+    def lines as list of string init fileLines($text, "FASTQ");
     def n as int init len($lines);
     def out as list of Read;
     def i as int init 0;
@@ -637,11 +671,14 @@ export func qualityScores(r as Read) as list of int {
  * @param r {Read} the read
  * @param offset {int} `PHRED33` or `PHRED64`
  * @return {list of int} one score per base
- * @throws {Error} kind "bioinformatics" when the quality and sequence lengths differ,
- *         a quality byte is outside 33..126, or a quality character decodes to a
- *         negative score (wrong offset)
+ * @throws {Error} kind "bioinformatics" when the offset is neither, the quality and
+ *         sequence lengths differ, a quality byte is outside 33..126, or a quality
+ *         character decodes to a negative score (wrong offset)
  */
 export func qualityScoresWith(r as Read, offset as int) as list of int {
+    if ($offset != PHRED33 and $offset != PHRED64) {
+        raiseError("quality offset must be 33 or 64, got " + convert.toString($offset));
+    }
     # A `Read` can arrive from somewhere other than `parseFastq` - built by
     # hand, or carried in from another tool - and the one invariant FASTQ has is
     # that the quality is as long as the sequence. Both the parser and the
@@ -691,7 +728,7 @@ export func meanQuality(r as Read) as float {
  * @param r {Read} the read
  * @param offset {int} `PHRED33` or `PHRED64`
  * @return {float} the mean score
- * @throws {Error} kind "bioinformatics" when the read has no bases, its quality and
+ * @throws {Error} kind "bioinformatics" when the offset is neither, the read has no bases, its quality and
  *         sequence lengths differ, a quality byte is outside 33..126, or a score
  *         decodes negative
  */

@@ -32,10 +32,12 @@ $records[0].sequence;      # wrapped lines joined
 - The id is everything after `>` up to the first space or tab, so pipes,
   colons and non-ASCII characters stay in the id; the trimmed rest of the line
   is the description.
-- Only structure is checked: data before the first `>` and a header with no id
-  raise, as does text with no record. Residues are not validated against any
+- Only structure is checked: data before the first `>`, a header with no id and
+  a `>` that does not start its line (an indented header) raise, as does text
+  with no record. Other residues are not validated against any
   alphabet.
 - A header with no sequence lines gives an empty `sequence`.
+- Bare CR line endings (classic Mac) raise in both parsers; convert them to LF.
 - Parsing stops with an `Error{kind: "limit"}` past `MAX_RECORDS` (1 000 000)
   records. A bare `>`
   line is three bytes of input and a whole `Record` in memory, so a hostile file
@@ -118,7 +120,7 @@ bioseq.errorProbability(30);                          # 0.001
 
 `P = 10^(-Q/10)`: Q20 is one error in 100, Q30 one in 1000.
 
-The offset is never guessed. Reading Phred+33 data as Phred+64 shifts every
+The offset is never guessed, and any other than 33 or 64 raises. Reading Phred+33 data as Phred+64 shifts every
 score by 31; the resulting negative scores raise. A `Read` built by hand is
 checked too: quality bytes must be in 33..126 and quality and sequence lengths
 must match, as the parser and writer require.
