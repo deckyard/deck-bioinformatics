@@ -408,7 +408,7 @@ func translateClean(clean as string, table as map of string to string) {
  * Translate a codon holding ambiguity codes.
  *
  * Expands each position and reads every codon the ambiguity admits. When they
- * all give the same residue (`MGN` is arginine, `GGN` glycine) that residue is
+ * all give the same residue (`CGN` and `MGR` are arginine, `GGN` glycine) that residue is
  * returned, otherwise `X`. At most 4x4x4 codons, reached only on a table miss.
  *
  * @param codon {string} a three-character codon, possibly ambiguous

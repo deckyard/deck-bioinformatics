@@ -203,8 +203,12 @@ export func gcWindows(s as string, size as int, step as int) as list of float {
     }
     def out as list of float;
     def start as int init 0;
-    while ($start + $size <= $n) {
+    def last as int init $n - $size;
+    while (true) { # lint:disable=L105
         $out[] = 100.0 * ($before[$start + $size] - $before[$start]) / $size;
+        if ($step > $last - $start) {
+            break;
+        }
         $start = $start + $step;
     }
     return $out;
@@ -555,17 +559,22 @@ func presentCodes(counts as list of int) {
     return $out;
 }
 
+# How far from zero a net charge still counts as none.
+def const CHARGE_TOLERANCE as float init 0.0001;
+
 /**
  * The pH at which a protein carries no net charge.
  *
  * Bisection on `netCharge` over pH 0 to 14, stopping when the charge is within
  * 1e-4 of zero or after 100 halvings. Uses the EMBOSS `iep` pKa set: compare
  * against `iep`, not ProtParam (pKa sets differ by a few tenths of a unit).
+ * A chain of only basic residues (from 33 arginines on) stays charged up to pH
+ * 14 and has no isoelectric point there.
  *
  * @param p {string} a protein sequence
  * @return {float} the isoelectric point
- * @throws {Error} kind "bioinformatics" when the sequence is empty, not a protein, or
- *         carries an ambiguity code
+ * @throws {Error} kind "bioinformatics" when the sequence is empty, not a protein,
+ *         carries an ambiguity code, or has no isoelectric point in pH 0 to 14
  * @example bioseq.isoelectricPoint("MKWVTFISLLLLFSSAYS")
  */
 export func isoelectricPoint(p as string) as float {
@@ -574,11 +583,15 @@ export func isoelectricPoint(p as string) as float {
     def present as list of int init presentCodes($counts);
     def low as float init 0.0;
     def high as float init 14.0;
+    if (chargeOfCounts($counts, $present, $low) <= -CHARGE_TOLERANCE or
+        chargeOfCounts($counts, $present, $high) >= CHARGE_TOLERANCE) {
+        raiseError("no isoelectric point in pH 0 to 14: the net charge never reaches zero");
+    }
     def mid as float init 7.0;
     for (def i as int init 0; $i < 100; $i = $i + 1) {
         $mid = ($low + $high) / 2.0;
         def charge as float init chargeOfCounts($counts, $present, $mid);
-        if (math.abs($charge) < 0.0001) {
+        if (math.abs($charge) < CHARGE_TOLERANCE) {
             return $mid;
         }
         if ($charge > 0.0) {
@@ -729,7 +742,8 @@ export def struct ProteinStats {
  *
  * @param p {string} a protein sequence
  * @return {ProteinStats} the summary
- * @throws {Error} kind "bioinformatics" when the sequence is empty or not a protein
+ * @throws {Error} kind "bioinformatics" when the sequence is empty, not a protein, or
+ *         has no isoelectric point (see `isoelectricPoint`)
  */
 export func proteinStats(p as string) as ProteinStats {
     def clean as string init requireProtein($p);

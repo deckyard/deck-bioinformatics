@@ -87,6 +87,7 @@ export func proteinOptions() as AlignOptions {
  * Look one residue pair up in a substitution matrix.
  *
  * Tries `a + b`, then `b + a`, because `BLOSUM62` stores one order of each pair.
+ * Case is folded to upper, as the aligners do.
  * A pair the matrix does not cover scores the matrix's `XX` entry (-1 in
  * `BLOSUM62`), or 0 if it has none; it does not raise.
  *
@@ -94,14 +95,21 @@ export func proteinOptions() as AlignOptions {
  * @param a {string} one residue
  * @param b {string} the other
  * @return {int} the substitution score
+ * @throws {Error} kind "bioinformatics" when `a` or `b` is not one character
  * @example bioseq.substitutionScore(bioseq.BLOSUM62, "W", "W") == 11
  */
 export func substitutionScore(matrix as map of string to int, a as string, b as string) as int {
-    def forward as string init $a + $b;
+    if (len($a) != 1 or len($b) != 1) {
+        raiseError("a substitution score needs one residue each, got " + summarise($a) + " and " +
+            summarise($b));
+    }
+    def x as string init strings.upper($a);
+    def y as string init strings.upper($b);
+    def forward as string init $x + $y;
     if (maps.has($matrix, $forward)) {
         return $matrix[$forward];
     }
-    def backward as string init $b + $a;
+    def backward as string init $y + $x;
     if (maps.has($matrix, $backward)) {
         return $matrix[$backward];
     }
@@ -152,7 +160,7 @@ export def struct Alignment {
  * @param opts {AlignOptions} scoring, from `dnaOptions` or `proteinOptions`
  * @return {Alignment} the alignment
  * @throws {Error} kind "bioinformatics" when either sequence is empty or holds a
- *         non-residue; kind "limit" when the matrix would exceed `opts.maxCells`
+ *         non-residue, or a score is too large to add up; kind "limit" when the matrix would exceed `opts.maxCells`
  * @see Needleman SB, Wunsch CD (1970) J Mol Biol 48:443-453
  * @example bioseq.alignGlobal($one, $other, bioseq.dnaOptions())
  */
@@ -175,7 +183,7 @@ export func alignGlobal(a as string, b as string, opts as AlignOptions) as Align
  * @param opts {AlignOptions} scoring, from `dnaOptions` or `proteinOptions`
  * @return {Alignment} the best local alignment
  * @throws {Error} kind "bioinformatics" when either sequence is empty or holds a
- *         non-residue; kind "limit" when the matrix would exceed `opts.maxCells`
+ *         non-residue, or a score is too large to add up; kind "limit" when the matrix would exceed `opts.maxCells`
  * @see Smith TF, Waterman MS (1981) J Mol Biol 147:195-197
  */
 export func alignLocal(a as string, b as string, opts as AlignOptions) as Alignment {
@@ -190,6 +198,7 @@ export func alignLocal(a as string, b as string, opts as AlignOptions) as Alignm
  * @param opts {AlignOptions} the scoring scheme
  * @param local {bool} true for Smith-Waterman, false for Needleman-Wunsch
  * @return {Alignment} the alignment
+ * @throws {Error} kinds as for `alignGlobal`
  * @internal
  */
 func align(a as string, b as string, opts as AlignOptions, local as bool) {
@@ -203,6 +212,10 @@ func align(a as string, b as string, opts as AlignOptions, local as bool) {
     def width as int init $m + 1;
     def gap as int init $opts.gapScore;
     def scores as map of int to int init pairScores($left, $right, $opts);
+    requireSummable($gap, $n + $m);
+    for (def key in $scores) {
+        requireSummable($scores[$key], $n + $m);
+    }
 
     # Row 0 is laid down here; each later row is appended cell by cell below,
     # so the matrix is never filled with zeroes only to be overwritten.
@@ -304,6 +317,22 @@ func requireAlignable(n as int, m as int, maxCells as int) {
             convert.toString($limit) +
             " (about 0.2 KB each)" +
             " - raise AlignOptions.maxCells, or align a smaller region");
+    }
+}
+
+/**
+ * Refuse a score whose sum over a whole alignment could leave the int range.
+ *
+ * @param score {int} a gap or substitution score
+ * @param columns {int} the most columns an alignment can have
+ * @throws {Error} kind "bioinformatics" when `score * columns` may overflow
+ * @internal
+ */
+func requireSummable(score as int, columns as int) {
+    def most as int init math.MAX_INT // ($columns + 1);
+    if ($score > $most or $score < -$most) {
+        raiseError("alignment score " + convert.toString($score) + " is too large for " +
+            convert.toString($columns) + " residues");
     }
 }
 

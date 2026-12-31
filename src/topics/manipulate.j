@@ -393,8 +393,12 @@ export func windows(s as string, size as int, step as int) as list of string {
     }
     def out as list of string;
     def start as int init 0;
-    while ($start + $size <= len($clean)) {
+    def last as int init len($clean) - $size;
+    while (true) { # lint:disable=L105
         $out[] = $clean[$start..$start + $size];
+        if ($step > $last - $start) {
+            break;
+        }
         $start = $start + $step;
     }
     return $out;

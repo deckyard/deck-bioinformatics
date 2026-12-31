@@ -167,8 +167,11 @@ func testTranslateAgreesWithSplitCodons() {
 }
 
 func testTranslateAmbiguityResolvesWhenItCan() {
-    # every codon MGN admits is arginine, so the answer is not ambiguous
+    # every codon CGN or MGR admits is arginine, so the answer is not ambiguous
     testing.assertEqual(translate("CGN"), "R");
+    testing.assertEqual(translate("MGR"), "R");
+    # MGN also admits AGT and AGC, which are serine
+    testing.assertEqual(translate("MGN"), "X");
     testing.assertEqual(translate("GGN"), "G");
     testing.assertEqual(translate("CCN"), "P");
     # but these genuinely could be several residues

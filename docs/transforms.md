@@ -42,7 +42,7 @@ Coding-strand convention: `T` and `U` are swapped and nothing is complemented.
 bioseq.translate("ATGACGTTACATGGATAA");   # "MTLHG*"
 ```
 
-- RNA is accepted; `U` is read as `T`.
+- RNA is accepted; `U` is read as `T`, also in a sequence that mixes both.
 - A trailing one or two bases are dropped: `translate("ATGAC")` is `"M"`.
 - A stop becomes `*` and translation continues: `translate("ATGTAAATG")` is
   `"M*M"`.

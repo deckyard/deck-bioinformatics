@@ -569,3 +569,17 @@ func testAmbiguityOffsetIsInTheInputAsGiven() {
     }
     testing.assertTrue(strings.contains($caught, "'R' at position 6"));
 }
+
+func testIsoelectricPointNeedsAZeroCharge() {
+    def basic as string init strings.replicate("R", 60);
+    testing.assertThrowsArgs("isoelectricPoint", [$basic], "bioinformatics");
+    testing.assertThrowsArgs("proteinStats", [$basic], "bioinformatics");
+    testing.assertTrue(isoelectricPoint(strings.replicate("R", 32)) < 14.0);
+    testing.assertTrue(isoelectricPoint(strings.replicate("K", 400)) < 14.0);
+    testing.assertTrue(isoelectricPoint(strings.replicate("D", 2000)) > 0.0);
+}
+
+func testGcWindowsTakesAnyStep() {
+    testing.assertEqual(gcWindows("GCAT", 2, math.MAX_INT), [100.0]);
+    testing.assertEqual(gcWindows("GCAT", 4, 1), [50.0]);
+}

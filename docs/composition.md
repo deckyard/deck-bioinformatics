@@ -103,7 +103,9 @@ charged above, all bases below) instead of overflowing.
 within 1e-4 of zero or after 100 steps. The pKa values are the EMBOSS `iep` set
 (`PKA_N_TERMINUS`, `PKA_C_TERMINUS`, `AminoAcid.pKa`); EMBOSS, ExPASy and
 Sillero differ by a few tenths of a unit, so compare against `iep`, not
-ProtParam™.
+ProtParam™. A chain of only basic residues that is still charged at pH 14 (33
+or more arginines) has no isoelectric point, and `isoelectricPoint` and
+`proteinStats` raise.
 
 **GRAVY**: mean Kyte-Doolittle hydropathy. Positive is hydrophobic; soluble
 globular proteins typically score -0.5 to -1.5. The preproinsulin signal

@@ -528,3 +528,25 @@ func testLocalWithNoPositivePairIsEmpty() {
     testing.assertEqual($al.startA, 4);
     testing.assertEqual($al.startB, 4);
 }
+
+func testSubstitutionScoreFoldsCase() {
+    testing.assertEqual(substitutionScore(BLOSUM62, "w", "W"), 11);
+    testing.assertEqual(substitutionScore(BLOSUM62, "i", "l"), 2);
+}
+
+func testSubstitutionScoreTakesOneResidueEach() {
+    testing.assertThrowsArgs("substitutionScore", [BLOSUM62, "WW", ""], "bioinformatics");
+    testing.assertThrowsArgs("substitutionScore", [BLOSUM62, "", "W"], "bioinformatics");
+    testing.assertThrowsArgs("substitutionScore", [BLOSUM62, "W", "Trp"], "bioinformatics");
+}
+
+func testAlignRefusesScoresThatCouldOverflow() {
+    def opts as AlignOptions init dnaOptions();
+    $opts.gapScore = math.MIN_INT;
+    testing.assertThrowsArgs("alignGlobal", ["ACGT", "ACG", $opts], "bioinformatics");
+    $opts = dnaOptions();
+    $opts.matchScore = math.MAX_INT;
+    testing.assertThrowsArgs("alignLocal", ["ACGT", "ACG", $opts], "bioinformatics");
+    $opts.matchScore = 1000000000000;
+    testing.assertEqual(alignGlobal("ACGT", "ACGT", $opts).score, 4000000000000);
+}

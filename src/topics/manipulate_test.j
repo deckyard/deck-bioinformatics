@@ -454,3 +454,8 @@ func testWeightedDrawIgnoresMapOrder() {
     def b as string init randomDnaWith(60, {"A": 2.0, "C": 4.0, "G": 3.0, "T": 1.0});
     testing.assertEqual($a, $b);
 }
+
+func testWindowsTakesAnyStep() {
+    testing.assertEqual(windows("GCAT", 2, math.MAX_INT), ["GC"]);
+    testing.assertEqual(windows("GCATT", 2, 2), ["GC", "AT"]);
+}

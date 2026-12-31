@@ -26,7 +26,8 @@ bioseq.proteinOptions();   # BLOSUM62, -8 gap
 ```
 
 A non-empty `matrix` replaces `matchScore` and `mismatchScore`. Gaps are linear:
-every gap position costs `gapScore`. Affine gaps are not implemented.
+every gap position costs `gapScore`. Affine gaps are not implemented. A score so
+large that a whole alignment could leave the int range raises.
 
 A substitution matrix scores conservative substitutions above disruptive ones,
 which a match/mismatch pair cannot:
@@ -46,7 +47,8 @@ bioseq.substitutionScore(bioseq.BLOSUM62, "L", "I");   # 2
 ```
 
 `BLOSUM62` stores one order of each pair (300 entries over the twenty residues,
-`B`, `Z`, `X` and `*`), so read it through `substitutionScore`, which tries both.
+`B`, `Z`, `X` and `*`), so read it through `substitutionScore`, which tries both. Case is folded, and an
+argument that is not one character raises.
 An uncovered pair scores the matrix's `XX` entry (-1), or 0 for a matrix without
 one.
 
